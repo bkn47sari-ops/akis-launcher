@@ -257,8 +257,11 @@ private fun HomePage(
     val day = remember(date) { SimpleDateFormat("EEEE, d MMMM", Locale("tr")).format(date) }
     val visibleApps = apps.filter { it.name.contains(query, ignoreCase = true) }
         .sortedBy { it.name.lowercase(Locale.getDefault()) }
-    val groupedApps = visibleApps.groupBy { it.name.firstOrNull()?.uppercaseChar()?.toString() ?: "#" }
-        .toSortedMap()
+    val groupedApps = if (showAlphabetHeaders) {
+        visibleApps.groupBy { it.name.firstOrNull()?.uppercaseChar()?.toString() ?: "#" }.toSortedMap()
+    } else {
+        mapOf("" to visibleApps)
+    }
     Box(Modifier.fillMaxSize()) {
         if (wallpaper != null) {
             Image(bitmap = wallpaper.asImageBitmap(), contentDescription = "Duvar kağıdı",
@@ -305,15 +308,17 @@ private fun HomePage(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 groupedApps.forEach { (letter, entries) ->
-                    item(key = "section_$letter") {
-                        Text(letter, color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 5.dp, top = 13.dp, bottom = 5.dp))
+                    if (letter.isNotEmpty()) {
+                        item(key = "section_$letter") {
+                            Text(letter, color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(start = 5.dp, top = 13.dp, bottom = 5.dp))
+                        }
                     }
                     items(entries, key = { it.packageName }) { app ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
                                 .clickable { onLaunch(app) }
-                                .padding(horizontal = 7.dp, vertical = 8.dp),
+                                .padding(horizontal = 7.dp, vertical = if (compactList) 3.dp else 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Image(app.icon.asImageBitmap(), app.name,
@@ -321,7 +326,7 @@ private fun HomePage(
                             Column(Modifier.weight(1f).padding(start = 14.dp)) {
                                 Text(app.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(categoryOf(app), color = SoftText, fontSize = 10.sp)
+                                if (showCategory) Text(categoryOf(app), color = SoftText, fontSize = 10.sp)
                             }
                             IconButton(onClick = { onRemoveFavorite(app) }) {
                                 Icon(if (favorites.contains(app.packageName)) Icons.Rounded.Star else Icons.Rounded.StarBorder,
