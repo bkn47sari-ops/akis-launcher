@@ -1,6 +1,14 @@
 package com.cezel.launcher
 
 import android.content.Intent
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.viewinterop.AndroidView
+import android.app.Activity
+import android.appwidget.AppWidgetProviderInfo
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetHost
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -57,6 +65,8 @@ private val Violet = Color(0xFF9B5CFF)
 private val SoftText = Color(0xFFB9B3CC)
 
 data class AppEntry(val name: String, val packageName: String, val icon: android.graphics.Bitmap)
+
+private const val CEZEL_APPWIDGET_HOST_ID = 2048
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -526,20 +536,104 @@ private fun AppDrawer(
 
 @Composable
 private fun WidgetPage(date: Date) {
-    val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
-    val day = SimpleDateFormat("EEEE, d MMMM", Locale("tr")).format(date)
-    Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Widget'lar", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
-        Surface(color = Panel, shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(22.dp)) {
-                Text(time, color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Light)
-                Text(day.replaceFirstChar { it.uppercase() }, color = SoftText)
-                Spacer(Modifier.height(18.dp))
-                Text("CEZEL • Zaman widget'ı", color = Violet, fontSize = 12.sp)
+    val context = LocalContext.current
+    val activity = context as? ComponentActivity
+    val prefs = remember { context.getSharedPreferences("cezel_launcher", android.content.Context.MODE_PRIVATE) }
+    val host = remember { AppWidgetHost(context, CEZEL_APPWIDGET_HOST_ID) }
+    val manager = remember { AppWidgetManager.getInstance(context) }
+    var widgetIds by remember {
+        mutableStateOf(prefs.getStringSet("hosted_widget_ids", emptySet())?.mapNotNull { it.toIntOrNull() } ?: emptyList())
+    }
+    var refresh by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(host, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> try { host.startListening() } catch (_: Exception) { }
+                Lifecycle.Event.ON_PAUSE -> try { host.stopListening() } catch (_: Exception) { }
+                else -> Unit
             }
         }
-        Text("Widget alanı", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        Text("Bu bölüm sonraki sürümlerde sistem widget'larını ve yeniden boyutlandırılabilir kartları destekleyecek.", color = SoftText, fontSize = 13.sp, lineHeight = 20.sp)
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            try { host.startListening() } catch (_: Exception) { }
+        }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            try { host.stopListening() } catch (_: Exception) { }
+        }
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val id = result.data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) ?: -1
+        if (result.resultCode == Activity.RESULT_OK && id != -1) {
+            widgetIds = (widgetIds + id).distinct()
+            prefs.edit().putStringSet("hosted_widget_ids", widgetIds.map { it.toString() }.toSet()).apply()
+            refresh++
+        } else if (id != -1) {
+            host.deleteAppWidgetId(id)
+        }
+    }
+    val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
+    val day = SimpleDateFormat("EEEE, d MMMM", Locale("tr")).format(date)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Widget'lar", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+                Text("Ana ekranını kendi araçlarınla genişlet.", color = SoftText, fontSize = 12.sp)
+            }
+            Button(onClick = {
+                val id = host.allocateAppWidgetId()
+                val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_PICK).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                picker.launch(intent)
+            }, colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                Icon(Icons.Rounded.Add, null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(5.dp))
+                Text("Ekle")
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp)) {
+                Text("CEZEL ZAMAN", color = Violet, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text(time, color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Light)
+                Text(day.replaceFirstChar { it.uppercase() }, color = SoftText, fontSize = 12.sp)
+            }
+        }
+        if (widgetIds.isEmpty()) {
+            Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Rounded.Widgets, null, tint = Violet, modifier = Modifier.size(32.dp))
+                    Text("Henüz sistem widget'ı eklenmedi", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+                    Text("Ekle düğmesiyle cihazındaki uyumlu widget'ları seçebilirsin.", color = SoftText, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 5.dp))
+                }
+            }
+        } else {
+            widgetIds.forEach { id ->
+                val info = remember(id, refresh) { manager.getAppWidgetInfo(id) }
+                if (info != null) {
+                    Surface(color = Color(0xFF11101A), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth(), border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .08f))) {
+                        Column(Modifier.padding(10.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(info.loadLabel(context.packageManager).toString(), color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                                IconButton(onClick = {
+                                    host.deleteAppWidgetId(id)
+                                    widgetIds = widgetIds - id
+                                    prefs.edit().putStringSet("hosted_widget_ids", widgetIds.map { it.toString() }.toSet()).apply()
+                                }) { Icon(Icons.Rounded.Close, "Widget'ı kaldır", tint = SoftText) }
+                            }
+                            key(id, refresh) {
+                                AndroidView(
+                                    factory = { viewContext ->
+                                        host.createView(viewContext, id, info).apply { setAppWidget(id, info) }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp, max = 420.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Text("Not: Widget sağlayıcısının kendi izinleri ve yapılandırma ekranları Android tarafından yönetilir.", color = SoftText, fontSize = 10.sp, lineHeight = 15.sp)
     }
 }
 
