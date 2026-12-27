@@ -561,7 +561,7 @@ private fun SettingsPage(
     Divider(color=Color.White.copy(alpha=.08f))
     SettingSwitch("Alfabetik başlıklar","Uygulamaları harf gruplarına ayır",showAlphabetHeaders,onShowAlphabetHeaders)
     Divider(color=Color.White.copy(alpha=.08f),modifier=Modifier.padding(vertical=12.dp))
-    Text("Simge boyutu: \${iconSize.toInt()} dp",color=Color.White,fontSize=14.sp)
+    Text("Simge boyutu: ${iconSize.toInt()} dp",color=Color.White,fontSize=14.sp)
     Slider(value=iconSize,onValueChange=onIconSize,valueRange=40f..56f,steps=7)
    }
   }
