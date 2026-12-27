@@ -7,6 +7,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -64,6 +67,8 @@ private fun CezelApp() {
     var page by remember { mutableStateOf("home") }
     var search by remember { mutableStateOf("") }
     var showLabels by remember { mutableStateOf(true) }
+    var drawerOpen by remember { mutableStateOf(false) }
+    var edgeDrag by remember { mutableFloatStateOf(0f) }
     var clock by remember { mutableStateOf(Date()) }
 
     fun loadApps() {
@@ -90,16 +95,26 @@ private fun CezelApp() {
         }
     }
 
-    BackHandler(page != "home") { page = "home"; search = "" }
+    BackHandler(drawerOpen || page != "home") { if (drawerOpen) drawerOpen = false else { page = "home"; search = "" } }
 
     MaterialTheme(colorScheme = darkColorScheme(
         background = Night, surface = Panel, primary = Violet,
         onBackground = Color.White, onSurface = Color.White
     )) {
         Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(listOf(Color(0xFF090714), Color(0xFF100D20), Night))
-            )
+            Modifier.fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color(0xFF090714), Color(0xFF100D20), Night)))
+                .pointerInput(drawerOpen) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { edgeDrag = if (drawerOpen) 0f else if (it.x < 36.dp.toPx()) 0f else -1000f },
+                        onHorizontalDrag = { _, amount -> edgeDrag += amount },
+                        onDragEnd = {
+                            if (!drawerOpen && edgeDrag > 70f) drawerOpen = true
+                            if (drawerOpen && edgeDrag < -70f) drawerOpen = false
+                            edgeDrag = 0f
+                        }
+                    )
+                }
         ) {
             Box(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 18.dp)) {
                 AnimatedContent(
@@ -115,7 +130,19 @@ private fun CezelApp() {
                     }
                 }
             }
-
+            AnimatedVisibility(
+                visible = drawerOpen,
+                enter = slideInHorizontally(initialOffsetX = { -it }),
+                exit = slideOutHorizontally(targetOffsetX = { -it })
+            ) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .48f))) {
+                    SideAppDrawer(
+                        apps = apps, search = search, onSearch = { search = it },
+                        onLaunch = { app -> drawerOpen = false; search = ""; launchApp(context, app) },
+                        onClose = { drawerOpen = false }
+                    )
+                }
+            }
         }
     }
 }
@@ -172,6 +199,58 @@ private fun HomePage(
                 Spacer(Modifier.width(12.dp))
                 Text("Uygulama ara…", color = SoftText, modifier = Modifier.weight(1f), fontSize = 14.sp)
                 Icon(Icons.Rounded.ArrowForward, null, tint = SoftText)
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun SideAppDrawer(
+    apps: List<AppEntry>, search: String, onSearch: (String) -> Unit,
+    onLaunch: (AppEntry) -> Unit, onClose: () -> Unit
+) {
+    val filtered = apps.filter { it.name.contains(search, ignoreCase = true) }
+    Surface(
+        modifier = Modifier.fillMaxHeight().fillMaxWidth(.88f),
+        color = Color(0xFF100D1C),
+        shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Violet.copy(alpha = .28f))
+    ) {
+        Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 16.dp, top = 30.dp, bottom = 18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("CEZEL", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                    Text("Uygulamalar", color = SoftText, fontSize = 12.sp)
+                }
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Kapat", tint = SoftText) }
+            }
+            OutlinedTextField(
+                value = search, onValueChange = onSearch, modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+                placeholder = { Text("Uygulama ara…", color = SoftText) },
+                leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Violet) },
+                singleLine = true, shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Violet, unfocusedBorderColor = Color.White.copy(alpha = .12f),
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Violet
+                )
+            )
+            Text("${filtered.size} uygulama", color = SoftText, fontSize = 11.sp, modifier = Modifier.padding(vertical = 12.dp))
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                items(filtered, key = { it.packageName }) { app ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .clickable { onLaunch(app) }.padding(vertical = 9.dp, horizontal = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.foundation.Image(app.icon.asImageBitmap(), app.name,
+                            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)))
+                        Text(app.name, color = Color.White, fontSize = 14.sp,
+                            modifier = Modifier.padding(start = 13.dp).weight(1f),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Icon(Icons.Rounded.ChevronRight, null, tint = SoftText)
+                    }
+                }
             }
         }
     }
