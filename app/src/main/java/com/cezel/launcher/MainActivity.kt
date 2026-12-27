@@ -74,13 +74,7 @@ private fun CezelApp() {
                     AppEntry(
                         info.loadLabel(context.packageManager).toString(),
                         info.activityInfo.packageName,
-                        info.loadIcon(context.packageManager).toBitmap(96, 96).asImageBitmap().let {
-                            val image = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
-                            val canvas = android.graphics.Canvas(image)
-                            info.loadIcon(context.packageManager).setBounds(0, 0, 96, 96)
-                            info.loadIcon(context.packageManager).draw(canvas)
-                            image
-                        }
+                        info.loadIcon(context.packageManager).toBitmap(96, 96)
                     )
                 } catch (_: Exception) { null }
             }
@@ -164,7 +158,7 @@ private fun HomePage(
 ) {
     val time = remember(date) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(date) }
     val day = remember(date) { SimpleDateFormat("EEEE, d MMMM", Locale("tr")).format(date) }
-    Column(Modifier.fillMaxSize().padding(bottom = 84.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 116.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text("CEZEL", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
@@ -189,7 +183,7 @@ private fun HomePage(
         }
         val favorites = apps.filter { it.name.lowercase() in listOf("telefon", "phone", "chrome", "youtube", "kamera", "camera", "whatsapp", "ayarlar", "settings") }.take(8)
         if (favorites.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 favorites.take(4).forEach { AppIcon(it, showLabels, onLaunch) }
             }
         } else {
@@ -232,7 +226,7 @@ private fun AppIcon(app: AppEntry, showLabel: Boolean, onLaunch: (AppEntry) -> U
     ) {
         androidx.compose.foundation.Image(
             bitmap = app.icon.asImageBitmap(), contentDescription = app.name,
-            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(15.dp))
+            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(15.dp))
         )
         if (showLabel) Text(app.name, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -244,7 +238,7 @@ private fun AppDrawer(
     onLaunch: (AppEntry) -> Unit, onBack: () -> Unit
 ) {
     val filtered = apps.filter { it.name.contains(search, ignoreCase = true) }
-    Column(Modifier.fillMaxSize().padding(bottom = 84.dp)) {
+    Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 116.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, null, tint = Color.White) }
             Text("Uygulamalar", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
@@ -280,7 +274,7 @@ private fun AppDrawer(
 private fun WidgetPage(date: Date) {
     val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
     val day = SimpleDateFormat("EEEE, d MMMM", Locale("tr")).format(date)
-    Column(Modifier.fillMaxSize().padding(bottom = 90.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 116.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Widget'lar", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
         Surface(color = Panel, shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(22.dp)) {
@@ -297,7 +291,7 @@ private fun WidgetPage(date: Date) {
 
 @Composable
 private fun SettingsPage(showLabels: Boolean, onLabels: (Boolean) -> Unit) {
-    Column(Modifier.fillMaxSize().padding(bottom = 90.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 116.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text("Ayarlar", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
         Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp)) {
