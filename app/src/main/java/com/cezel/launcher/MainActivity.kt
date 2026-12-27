@@ -544,6 +544,21 @@ private fun WidgetPage(date: Date) {
         mutableStateOf(prefs.getStringSet("hosted_widget_ids", emptySet())?.mapNotNull { it.toIntOrNull() } ?: emptyList())
     }
     var refresh by remember { mutableIntStateOf(0) }
+    var pendingWidgetId by remember { mutableIntStateOf(-1) }
+    fun saveWidget(id: Int) {
+        widgetIds = (widgetIds + id).distinct()
+        prefs.edit().putStringSet("hosted_widget_ids", widgetIds.map { it.toString() }.toSet()).apply()
+        pendingWidgetId = -1
+        refresh++
+    }
+    val configureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val id = pendingWidgetId
+        if (result.resultCode == Activity.RESULT_OK && id != -1) saveWidget(id)
+        else if (id != -1) {
+            host.deleteAppWidgetId(id)
+            pendingWidgetId = -1
+        }
+    }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(host, lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -565,9 +580,16 @@ private fun WidgetPage(date: Date) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val id = result.data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) ?: -1
         if (result.resultCode == Activity.RESULT_OK && id != -1) {
-            widgetIds = (widgetIds + id).distinct()
-            prefs.edit().putStringSet("hosted_widget_ids", widgetIds.map { it.toString() }.toSet()).apply()
-            refresh++
+            val provider = manager.getAppWidgetInfo(id)
+            if (provider?.configure != null) {
+                pendingWidgetId = id
+                val configureIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+                    .setComponent(provider.configure)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                configureLauncher.launch(configureIntent)
+            } else {
+                saveWidget(id)
+            }
         } else if (id != -1) {
             host.deleteAppWidgetId(id)
         }
