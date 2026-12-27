@@ -17,12 +17,47 @@ data class CezelNotificationItem(
 
 object CezelNotificationStore {
     val notifications = MutableStateFlow<List<CezelNotificationItem>>(emptyList())
+    @Volatile private var listener: CezelNotificationListener? = null
+
+    internal fun attach(service: CezelNotificationListener) {
+        listener = service
+    }
+
+    internal fun detach(service: CezelNotificationListener) {
+        if (listener === service) listener = null
+    }
+
+    fun dismiss(key: String) {
+        listener?.dismissOne(key)
+    }
+
+    fun dismissAll() {
+        listener?.dismissAll()
+    }
 }
 
 class CezelNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
+        CezelNotificationStore.attach(this)
         refreshNotifications()
+    }
+
+    override fun onDestroy() {
+        CezelNotificationStore.detach(this)
+        super.onDestroy()
+    }
+
+    internal fun dismissOne(key: String) {
+        try {
+            cancelNotification(key)
+        } catch (_: Exception) { }
+    }
+
+    internal fun dismissAll() {
+        try {
+            cancelAllNotifications()
+        } catch (_: Exception) { }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
