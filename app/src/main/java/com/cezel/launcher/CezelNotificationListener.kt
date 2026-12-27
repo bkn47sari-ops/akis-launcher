@@ -1,5 +1,6 @@
 package com.cezel.launcher
 
+import android.app.PendingIntent
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,7 +10,9 @@ data class CezelNotificationItem(
     val title: String,
     val message: String,
     val packageName: String,
-    val postedAt: Long
+    val appName: String,
+    val postedAt: Long,
+    val contentIntent: PendingIntent?
 )
 
 object CezelNotificationStore {
@@ -42,12 +45,21 @@ class CezelNotificationListener : NotificationListenerService() {
                         extras.getCharSequence("android.bigText")
                             ?: extras.getCharSequence("android.text")
                         )?.toString().orEmpty()
+                    val appName = try {
+                        packageManager.getApplicationLabel(
+                            packageManager.getApplicationInfo(status.packageName, 0)
+                        ).toString()
+                    } catch (_: Exception) {
+                        status.packageName.substringAfterLast('.')
+                    }
                     CezelNotificationItem(
                         key = status.key,
                         title = title,
                         message = message,
                         packageName = status.packageName,
-                        postedAt = status.postTime
+                        appName = appName,
+                        postedAt = status.postTime,
+                        contentIntent = status.notification.contentIntent
                     )
                 }
                 .sortedByDescending { it.postedAt }
