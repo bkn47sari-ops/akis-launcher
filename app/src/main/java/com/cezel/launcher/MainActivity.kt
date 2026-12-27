@@ -88,6 +88,9 @@ private fun CezelApp() {
     }
     var search by remember { mutableStateOf("") }
     var showLabels by remember { mutableStateOf(prefs.getBoolean("show_labels", true)) }
+    var showCategory by remember { mutableStateOf(prefs.getBoolean("show_category", true)) }
+    var compactList by remember { mutableStateOf(prefs.getBoolean("compact_list", false)) }
+    var showAlphabetHeaders by remember { mutableStateOf(prefs.getBoolean("alphabet_headers", true)) }
     var iconSize by remember { mutableFloatStateOf(prefs.getInt("icon_size", 52).toFloat()) }
     var favorites by remember { mutableStateOf(prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
     var favoriteOrder by remember { mutableStateOf(prefs.getString("favorite_order", "")?.split("|")?.filter { it.isNotBlank() } ?: emptyList()) }
@@ -175,8 +178,8 @@ private fun CezelApp() {
                     when (target) {
                         "apps" -> AppDrawer(apps.filterNot { hiddenApps.contains(it.packageName) }, search, { search = it }, favorites, ::toggleFavorite, hiddenApps, ::toggleHidden, { launchApp(context, it) }, { page = "home" })
                         "widgets" -> WidgetPage(clock)
-                        "settings" -> SettingsPage(showLabels, { showLabels = it; prefs.edit().putBoolean("show_labels", it).apply() }, iconSize, { iconSize = it; prefs.edit().putInt("icon_size", it.toInt()).apply() }, apps.filter { hiddenApps.contains(it.packageName) }, ::toggleHidden, { wallpaperPicker.launch(arrayOf("image/*")) }, { wallpaperUri = null; prefs.edit().remove("wallpaper_uri").apply() })
-                        else -> HomePage(clock, apps.filterNot { hiddenApps.contains(it.packageName) }, showLabels, iconSize, favorites, favoriteOrder, ::moveFavorite, ::toggleFavorite, wallpaper, { launchApp(context, it) }, { page = it })
+                        "settings" -> SettingsPage(showCategory, { showCategory = it; prefs.edit().putBoolean("show_category", it).apply() }, compactList, { compactList = it; prefs.edit().putBoolean("compact_list", it).apply() }, showAlphabetHeaders, { showAlphabetHeaders = it; prefs.edit().putBoolean("alphabet_headers", it).apply() }, iconSize, { iconSize = it; prefs.edit().putInt("icon_size", it.toInt()).apply() }, apps.filter { hiddenApps.contains(it.packageName) }, ::toggleHidden, { wallpaperPicker.launch(arrayOf("image/*")) }, { wallpaperUri = null; prefs.edit().remove("wallpaper_uri").apply() }, { context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) }, { context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) })
+                        else -> HomePage(clock, apps.filterNot { hiddenApps.contains(it.packageName) }, showCategory, compactList, showAlphabetHeaders, iconSize, favorites, favoriteOrder, ::moveFavorite, ::toggleFavorite, wallpaper, { launchApp(context, it) }, { page = it })
                     }
                 }
             }
@@ -245,7 +248,7 @@ private fun launchApp(context: android.content.Context, app: AppEntry) {
 
 @Composable
 private fun HomePage(
-    date: Date, apps: List<AppEntry>, showLabels: Boolean, iconSize: Float, favorites: Set<String>,
+    date: Date, apps: List<AppEntry>, showCategory: Boolean, compactList: Boolean, showAlphabetHeaders: Boolean, iconSize: Float, favorites: Set<String>,
     favoriteOrder: List<String>, onMoveFavorite: (String, Int) -> Unit, onRemoveFavorite: (AppEntry) -> Unit,
     wallpaper: android.graphics.Bitmap?, onLaunch: (AppEntry) -> Unit, onNavigate: (String) -> Unit
 ) {
