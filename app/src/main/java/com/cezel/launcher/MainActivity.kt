@@ -68,7 +68,15 @@ private fun CezelApp() {
     var apps by remember { mutableStateOf(emptyList<AppEntry>()) }
     var page by remember { mutableStateOf("home") }
     var search by remember { mutableStateOf("") }
-    var showLabels by remember { mutableStateOf(true) }
+    val prefs = remember { context.getSharedPreferences("cezel_launcher", android.content.Context.MODE_PRIVATE) }
+    var showLabels by remember { mutableStateOf(prefs.getBoolean("show_labels", true)) }
+    var favorites by remember { mutableStateOf(prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
+    fun toggleFavorite(app: AppEntry) {
+        val updated = favorites.toMutableSet()
+        if (!updated.add(app.packageName)) updated.remove(app.packageName)
+        favorites = updated
+        prefs.edit().putStringSet("favorites", updated).apply()
+    }
     var drawerOpen by remember { mutableStateOf(false) }
     var edgeDrag by remember { mutableFloatStateOf(0f) }
     var clock by remember { mutableStateOf(Date()) }
@@ -125,10 +133,10 @@ private fun CezelApp() {
                     label = "page"
                 ) { target ->
                     when (target) {
-                        "apps" -> AppDrawer(apps, search, { search = it }, { launchApp(context, it) }, { page = "home" })
+                        "apps" -> AppDrawer(apps, search, { search = it }, favorites, ::toggleFavorite, { launchApp(context, it) }, { page = "home" })
                         "widgets" -> WidgetPage(clock)
-                        "settings" -> SettingsPage(showLabels, { showLabels = it })
-                        else -> HomePage(clock, apps, showLabels, { launchApp(context, it) }, { page = it })
+                        "settings" -> SettingsPage(showLabels, { showLabels = it; prefs.edit().putBoolean("show_labels", it).apply() })
+                        else -> HomePage(clock, apps, showLabels, favorites, { launchApp(context, it) }, { page = it })
                     }
                 }
             }
@@ -140,6 +148,7 @@ private fun CezelApp() {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .48f))) {
                     SideAppDrawer(
                         apps = apps, search = search, onSearch = { search = it },
+                        favorites = favorites, onFavorite = ::toggleFavorite,
                         onLaunch = { app -> drawerOpen = false; search = ""; launchApp(context, app) },
                         onClose = { drawerOpen = false }
                     )
@@ -168,7 +177,7 @@ private fun AppCategoryBar(selected: String, onSelect: (String) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        listOf("Tümü", "Sosyal", "Oyun", "Sistem", "Diğer").forEach { category ->
+        listOf("Tümü", "Favoriler", "Sosyal", "Oyun", "Sistem", "Diğer").forEach { category ->
             FilterChip(
                 selected = selected == category,
                 onClick = { onSelect(category) },
@@ -195,7 +204,7 @@ private fun launchApp(context: android.content.Context, app: AppEntry) {
 
 @Composable
 private fun HomePage(
-    date: Date, apps: List<AppEntry>, showLabels: Boolean,
+    date: Date, apps: List<AppEntry>, showLabels: Boolean, favorites: Set<String>,
     onLaunch: (AppEntry) -> Unit, onNavigate: (String) -> Unit
 ) {
     val time = remember(date) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(date) }
@@ -222,10 +231,10 @@ private fun HomePage(
             Text("Sık kullanılanlar", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Text("Tümünü gör  ›", color = Violet, fontSize = 12.sp, modifier = Modifier.clickable { onNavigate("apps") })
         }
-        val favorites = apps.filter { it.name.lowercase() in listOf("telefon", "phone", "chrome", "youtube", "kamera", "camera", "whatsapp", "ayarlar", "settings") }.take(8)
-        if (favorites.isNotEmpty()) {
+        val favoriteApps = apps.filter { favorites.contains(it.packageName) }.take(8)
+        if (favoriteApps.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                favorites.take(4).forEach { AppIcon(it, showLabels, onLaunch) }
+                favoriteApps.take(4).forEach { AppIcon(it, showLabels, onLaunch) }
             }
         } else {
             Text("Uygulamalar yükleniyor…", color = SoftText)
@@ -249,13 +258,14 @@ private fun HomePage(
 @Composable
 private fun SideAppDrawer(
     apps: List<AppEntry>, search: String, onSearch: (String) -> Unit,
+    favorites: Set<String>, onFavorite: (AppEntry) -> Unit,
     onLaunch: (AppEntry) -> Unit, onClose: () -> Unit
 ) {
     var selectedCategory by remember { mutableStateOf("Tümü") }
     var ascending by remember { mutableStateOf(true) }
     val filtered = apps.filter {
         it.name.contains(search, ignoreCase = true) &&
-            (selectedCategory == "Tümü" || categoryOf(it) == selectedCategory)
+            (selectedCategory == "Tümü" || (selectedCategory == "Favoriler" && favorites.contains(it.packageName)) || categoryOf(it) == selectedCategory)
     }.sortedBy { it.name.lowercase(Locale.getDefault()) }.let { if (ascending) it else it.reversed() }
     Surface(
         modifier = Modifier.fillMaxHeight().fillMaxWidth(.88f),
@@ -300,6 +310,10 @@ private fun SideAppDrawer(
                         Text(app.name, color = Color.White, fontSize = 14.sp,
                             modifier = Modifier.padding(start = 13.dp).weight(1f),
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        IconButton(onClick = { onFavorite(app) }) {
+                            Icon(if (favorites.contains(app.packageName)) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                "Favori", tint = if (favorites.contains(app.packageName)) Violet else SoftText)
+                        }
                         Icon(Icons.Rounded.ChevronRight, null, tint = SoftText)
                     }
                 }
@@ -338,6 +352,7 @@ private fun AppIcon(app: AppEntry, showLabel: Boolean, onLaunch: (AppEntry) -> U
 @Composable
 private fun AppDrawer(
     apps: List<AppEntry>, search: String, onSearch: (String) -> Unit,
+    favorites: Set<String>, onFavorite: (AppEntry) -> Unit,
     onLaunch: (AppEntry) -> Unit, onBack: () -> Unit
 ) {
     var selectedCategory by remember { mutableStateOf("Tümü") }
@@ -377,6 +392,10 @@ private fun AppDrawer(
                 ) {
                     androidx.compose.foundation.Image(app.icon.asImageBitmap(), null, Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)))
                     Text(app.name, color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(start = 14.dp).weight(1f))
+                    IconButton(onClick = { onFavorite(app) }) {
+                        Icon(if (favorites.contains(app.packageName)) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            "Favori", tint = if (favorites.contains(app.packageName)) Violet else SoftText)
+                    }
                     Icon(Icons.Rounded.ChevronRight, null, tint = SoftText)
                 }
             }
