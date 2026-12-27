@@ -115,33 +115,7 @@ private fun CezelApp() {
                     }
                 }
             }
-            NavigationBar(
-                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 18.dp, vertical = 10.dp)
-                    .clip(RoundedCornerShape(26.dp)),
-                containerColor = Color(0xE6191728),
-                tonalElevation = 0.dp
-            ) {
-                listOf(
-                    Triple("home", "Ana ekran", Icons.Rounded.Home),
-                    Triple("apps", "Uygulamalar", Icons.Rounded.Apps),
-                    Triple("widgets", "Widget'lar", Icons.Rounded.Widgets),
-                    Triple("settings", "Ayarlar", Icons.Rounded.Settings)
-                ).forEach { (key, label, icon) ->
-                    NavigationBarItem(
-                        selected = page == key,
-                        onClick = { page = key; search = "" },
-                        icon = { Icon(icon, contentDescription = label) },
-                        label = { Text(label, fontSize = 10.sp, maxLines = 1) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Color.White,
-                            selectedTextColor = Color.White,
-                            indicatorColor = Violet.copy(alpha = .32f),
-                            unselectedIconColor = SoftText,
-                            unselectedTextColor = SoftText
-                        )
-                    )
-                }
-            }
+
         }
     }
 }
@@ -158,24 +132,23 @@ private fun HomePage(
 ) {
     val time = remember(date) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(date) }
     val day = remember(date) { SimpleDateFormat("EEEE, d MMMM", Locale("tr")).format(date) }
-    Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 116.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text("CEZEL", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
                 Text("Daha fazlası için.", color = SoftText, fontSize = 11.sp)
             }
-            Surface(shape = CircleShape, color = Violet.copy(alpha = .15f)) {
-                Icon(Icons.Rounded.Brightness4, null, tint = Violet, modifier = Modifier.padding(11.dp).size(20.dp))
+            Surface(
+                modifier = Modifier.clip(CircleShape).clickable { onNavigate("settings") },
+                shape = CircleShape, color = Violet.copy(alpha = .15f)
+            ) {
+                Icon(Icons.Rounded.Settings, "Ayarlar", tint = Violet, modifier = Modifier.padding(11.dp).size(20.dp))
             }
         }
         Spacer(Modifier.height(4.dp))
         Column {
             Text(day.replaceFirstChar { it.uppercase() }, color = SoftText, fontSize = 14.sp)
             Text(time, color = Color.White, fontSize = 68.sp, fontWeight = FontWeight.Light, letterSpacing = (-3).sp)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            InfoTile("Hızlı erişim", "Uygulamalarına\ntek dokunuşla ulaş", Icons.Rounded.Bolt, Modifier.weight(1f))
-            InfoTile("Kişisel alan", "Widget'larını\nkendin düzenle", Icons.Rounded.Widgets, Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Sık kullanılanlar", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
@@ -189,7 +162,6 @@ private fun HomePage(
         } else {
             Text("Uygulamalar yükleniyor…", color = SoftText)
         }
-        Spacer(Modifier.weight(1f))
         Surface(
             modifier = Modifier.fillMaxWidth().clickable { onNavigate("apps") },
             color = Color(0xCC1B172B), shape = RoundedCornerShape(22.dp),
@@ -238,7 +210,7 @@ private fun AppDrawer(
     onLaunch: (AppEntry) -> Unit, onBack: () -> Unit
 ) {
     val filtered = apps.filter { it.name.contains(search, ignoreCase = true) }
-    Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 116.dp)) {
+    Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 22.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, null, tint = Color.White) }
             Text("Uygulamalar", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
@@ -274,7 +246,7 @@ private fun AppDrawer(
 private fun WidgetPage(date: Date) {
     val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
     val day = SimpleDateFormat("EEEE, d MMMM", Locale("tr")).format(date)
-    Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 116.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Widget'lar", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
         Surface(color = Panel, shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(22.dp)) {
