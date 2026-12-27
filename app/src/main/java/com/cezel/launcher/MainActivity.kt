@@ -371,19 +371,24 @@ private fun HomePage(
                         Spacer(Modifier.weight(1f))
                         Text("Yönet  ›", color = Violet, fontSize = 11.sp, modifier = Modifier.clickable { onNavigate("widgets") })
                     }
-                    widgetIds.forEach { widgetId ->
-                        val provider = remember(widgetId) { widgetManager.getAppWidgetInfo(widgetId) }
-                        if (provider != null) {
-                            Surface(
-                                color = Color(0x99171327),
-                                shape = RoundedCornerShape(18.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .08f))
-                            ) {
-                                AndroidView(
-                                    factory = { viewContext -> widgetHost.createView(viewContext, widgetId, provider).apply { setAppWidget(widgetId, provider) } },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp, max = 190.dp).padding(8.dp)
-                                )
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        widgetIds.forEach { widgetId ->
+                            val provider = remember(widgetId) { widgetManager.getAppWidgetInfo(widgetId) }
+                            if (provider != null) {
+                                Surface(
+                                    color = Color(0x99171327),
+                                    shape = RoundedCornerShape(18.dp),
+                                    modifier = Modifier.width(300.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .08f))
+                                ) {
+                                    AndroidView(
+                                        factory = { viewContext -> widgetHost.createView(viewContext, widgetId, provider).apply { setAppWidget(widgetId, provider) } },
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp, max = 190.dp).padding(8.dp)
+                                    )
+                                }
                             }
                         }
                     }
