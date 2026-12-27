@@ -540,9 +540,10 @@ private fun WidgetPage(date: Date) {
     val prefs = remember { context.getSharedPreferences("cezel_launcher", android.content.Context.MODE_PRIVATE) }
     val host = remember { AppWidgetHost(context, CEZEL_APPWIDGET_HOST_ID) }
     val manager = remember { AppWidgetManager.getInstance(context) }
-    var widgetIds by remember {
-        mutableStateOf(prefs.getStringSet("hosted_widget_ids", emptySet())?.mapNotNull { it.toIntOrNull() } ?: emptyList())
-    }
+    val initialWidgetIds: List<Int> = prefs.getStringSet("hosted_widget_ids", emptySet())
+        ?.mapNotNull { value -> value.toIntOrNull() }
+        ?: emptyList()
+    var widgetIds by remember { mutableStateOf<List<Int>>(initialWidgetIds) }
     var refresh by remember { mutableIntStateOf(0) }
     var pendingWidgetId by remember { mutableIntStateOf(-1) }
     fun saveWidget(id: Int) {
