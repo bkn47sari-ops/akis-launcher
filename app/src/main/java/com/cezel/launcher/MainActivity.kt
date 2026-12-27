@@ -96,10 +96,14 @@ private fun CezelApp() {
             .apply()
     }
     val widgetLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var appRefreshKey by remember { mutableIntStateOf(0) }
     DisposableEffect(widgetHost, widgetLifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> try { widgetHost.startListening() } catch (_: Exception) { }
+                Lifecycle.Event.ON_RESUME -> {
+                    try { widgetHost.startListening() } catch (_: Exception) { }
+                    appRefreshKey++
+                }
                 Lifecycle.Event.ON_PAUSE -> try { widgetHost.stopListening() } catch (_: Exception) { }
                 else -> Unit
             }
@@ -182,8 +186,11 @@ private fun CezelApp() {
             .sortedBy { it.name.lowercase(Locale.getDefault()) }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(appRefreshKey) {
         loadApps()
+    }
+
+    LaunchedEffect(Unit) {
         while (true) {
             clock = Date()
             delay(1000)
