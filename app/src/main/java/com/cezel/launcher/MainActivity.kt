@@ -180,10 +180,8 @@ private fun HomePage(
             Text(time, color = Color.White, fontSize = 68.sp, fontWeight = FontWeight.Light, letterSpacing = (-3).sp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            InfoTile("Hızlı erişim", "Uygulamalarına
-tek dokunuşla ulaş", Icons.Rounded.Bolt, Modifier.weight(1f))
-            InfoTile("Kişisel alan", "Widget'larını
-kendin düzenle", Icons.Rounded.Widgets, Modifier.weight(1f))
+            InfoTile("Hızlı erişim", "Uygulamalarına\ntek dokunuşla ulaş", Icons.Rounded.Bolt, Modifier.weight(1f))
+            InfoTile("Kişisel alan", "Widget'larını\nkendin düzenle", Icons.Rounded.Widgets, Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Sık kullanılanlar", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
