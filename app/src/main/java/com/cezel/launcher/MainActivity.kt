@@ -1,0 +1,323 @@
+package com.cezel.launcher
+
+import android.content.Intent
+import android.content.pm.ResolveInfo
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private val Night = Color(0xFF080711)
+private val Panel = Color(0xFF151323)
+private val Violet = Color(0xFF9B5CFF)
+private val SoftText = Color(0xFFB9B3CC)
+
+data class AppEntry(val name: String, val packageName: String, val icon: android.graphics.Bitmap)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(8, 7, 17)
+        window.navigationBarColor = android.graphics.Color.rgb(8, 7, 17)
+        window.decorView.systemUiVisibility = 0
+        setContent { CezelApp() }
+    }
+}
+
+@Composable
+private fun CezelApp() {
+    val context = LocalContext.current
+    var apps by remember { mutableStateOf(emptyList<AppEntry>()) }
+    var page by remember { mutableStateOf("home") }
+    var search by remember { mutableStateOf("") }
+    var showLabels by remember { mutableStateOf(true) }
+    var clock by remember { mutableStateOf(Date()) }
+
+    fun loadApps() {
+        val intent = Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER)
+        apps = context.packageManager.queryIntentActivities(intent, 0)
+            .mapNotNull { info ->
+                try {
+                    AppEntry(
+                        info.loadLabel(context.packageManager).toString(),
+                        info.activityInfo.packageName,
+                        info.loadIcon(context.packageManager).toBitmap(96, 96).asImageBitmap().let {
+                            val image = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+                            val canvas = android.graphics.Canvas(image)
+                            info.loadIcon(context.packageManager).setBounds(0, 0, 96, 96)
+                            info.loadIcon(context.packageManager).draw(canvas)
+                            image
+                        }
+                    )
+                } catch (_: Exception) { null }
+            }
+            .distinctBy { it.packageName }
+            .sortedBy { it.name.lowercase(Locale.getDefault()) }
+    }
+
+    LaunchedEffect(Unit) {
+        loadApps()
+        while (true) {
+            clock = Date()
+            delay(1000)
+        }
+    }
+
+    BackHandler(page != "home") { page = "home"; search = "" }
+
+    MaterialTheme(colorScheme = darkColorScheme(
+        background = Night, surface = Panel, primary = Violet,
+        onBackground = Color.White, onSurface = Color.White
+    )) {
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color(0xFF090714), Color(0xFF100D20), Night))
+            )
+        ) {
+            Box(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 18.dp)) {
+                AnimatedContent(
+                    targetState = page,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "page"
+                ) { target ->
+                    when (target) {
+                        "apps" -> AppDrawer(apps, search, { search = it }, { launchApp(context, it) }, { page = "home" })
+                        "widgets" -> WidgetPage(clock)
+                        "settings" -> SettingsPage(showLabels, { showLabels = it })
+                        else -> HomePage(clock, apps, showLabels, { launchApp(context, it) }, { page = it })
+                    }
+                }
+            }
+            NavigationBar(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 18.dp, vertical = 10.dp)
+                    .clip(RoundedCornerShape(26.dp)),
+                containerColor = Color(0xE6191728),
+                tonalElevation = 0.dp
+            ) {
+                listOf(
+                    Triple("home", "Ana ekran", Icons.Rounded.Home),
+                    Triple("apps", "Uygulamalar", Icons.Rounded.Apps),
+                    Triple("widgets", "Widget'lar", Icons.Rounded.Widgets),
+                    Triple("settings", "Ayarlar", Icons.Rounded.Settings)
+                ).forEach { (key, label, icon) ->
+                    NavigationBarItem(
+                        selected = page == key,
+                        onClick = { page = key; search = "" },
+                        icon = { Icon(icon, contentDescription = label) },
+                        label = { Text(label, fontSize = 10.sp, maxLines = 1) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Color.White,
+                            selectedTextColor = Color.White,
+                            indicatorColor = Violet.copy(alpha = .32f),
+                            unselectedIconColor = SoftText,
+                            unselectedTextColor = SoftText
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun launchApp(context: android.content.Context, app: AppEntry) {
+    val intent = context.packageManager.getLaunchIntentForPackage(app.packageName)
+    if (intent != null) context.startActivity(intent)
+}
+
+@Composable
+private fun HomePage(
+    date: Date, apps: List<AppEntry>, showLabels: Boolean,
+    onLaunch: (AppEntry) -> Unit, onNavigate: (String) -> Unit
+) {
+    val time = remember(date) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(date) }
+    val day = remember(date) { SimpleDateFormat("EEEE, d MMMM", Locale("tr")).format(date) }
+    Column(Modifier.fillMaxSize().padding(bottom = 84.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column {
+                Text("CEZEL", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
+                Text("Daha fazlası için.", color = SoftText, fontSize = 11.sp)
+            }
+            Surface(shape = CircleShape, color = Violet.copy(alpha = .15f)) {
+                Icon(Icons.Rounded.Brightness4, null, tint = Violet, modifier = Modifier.padding(11.dp).size(20.dp))
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Column {
+            Text(day.replaceFirstChar { it.uppercase() }, color = SoftText, fontSize = 14.sp)
+            Text(time, color = Color.White, fontSize = 68.sp, fontWeight = FontWeight.Light, letterSpacing = (-3).sp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            InfoTile("Hızlı erişim", "Uygulamalarına
+tek dokunuşla ulaş", Icons.Rounded.Bolt, Modifier.weight(1f))
+            InfoTile("Kişisel alan", "Widget'larını
+kendin düzenle", Icons.Rounded.Widgets, Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Sık kullanılanlar", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text("Tümünü gör  ›", color = Violet, fontSize = 12.sp, modifier = Modifier.clickable { onNavigate("apps") })
+        }
+        val favorites = apps.filter { it.name.lowercase() in listOf("telefon", "phone", "chrome", "youtube", "kamera", "camera", "whatsapp", "ayarlar", "settings") }.take(8)
+        if (favorites.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                favorites.take(4).forEach { AppIcon(it, showLabels, onLaunch) }
+            }
+        } else {
+            Text("Uygulamalar yükleniyor…", color = SoftText)
+        }
+        Spacer(Modifier.weight(1f))
+        Surface(
+            modifier = Modifier.fillMaxWidth().clickable { onNavigate("apps") },
+            color = Color(0xCC1B172B), shape = RoundedCornerShape(22.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Violet.copy(alpha = .25f))
+        ) {
+            Row(Modifier.padding(horizontal = 17.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Search, null, tint = Violet)
+                Spacer(Modifier.width(12.dp))
+                Text("Uygulama ara…", color = SoftText, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                Icon(Icons.Rounded.ArrowForward, null, tint = SoftText)
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoTile(title: String, body: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier) {
+    Surface(modifier, color = Panel.copy(alpha = .9f), shape = RoundedCornerShape(22.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .06f))) {
+        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(icon, null, tint = Violet, modifier = Modifier.size(22.dp))
+            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            Text(body, color = SoftText, fontSize = 11.sp, lineHeight = 16.sp)
+        }
+    }
+}
+
+@Composable
+private fun AppIcon(app: AppEntry, showLabel: Boolean, onLaunch: (AppEntry) -> Unit) {
+    Column(
+        modifier = Modifier.width(68.dp).clickable { onLaunch(app) },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        androidx.compose.foundation.Image(
+            bitmap = app.icon.asImageBitmap(), contentDescription = app.name,
+            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(15.dp))
+        )
+        if (showLabel) Text(app.name, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun AppDrawer(
+    apps: List<AppEntry>, search: String, onSearch: (String) -> Unit,
+    onLaunch: (AppEntry) -> Unit, onBack: () -> Unit
+) {
+    val filtered = apps.filter { it.name.contains(search, ignoreCase = true) }
+    Column(Modifier.fillMaxSize().padding(bottom = 84.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, null, tint = Color.White) }
+            Text("Uygulamalar", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
+        }
+        OutlinedTextField(
+            value = search, onValueChange = onSearch, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            placeholder = { Text("Uygulama ara…", color = SoftText) },
+            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Violet) },
+            singleLine = true, shape = RoundedCornerShape(18.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Violet, unfocusedBorderColor = Color.White.copy(alpha = .12f),
+                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                cursorColor = Violet
+            )
+        )
+        Text("${filtered.size} uygulama", color = SoftText, fontSize = 11.sp, modifier = Modifier.padding(vertical = 12.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            items(filtered, key = { it.packageName }) { app ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).clickable { onLaunch(app) }.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    androidx.compose.foundation.Image(app.icon.asImageBitmap(), null, Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)))
+                    Text(app.name, color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(start = 14.dp).weight(1f))
+                    Icon(Icons.Rounded.ChevronRight, null, tint = SoftText)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WidgetPage(date: Date) {
+    val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
+    val day = SimpleDateFormat("EEEE, d MMMM", Locale("tr")).format(date)
+    Column(Modifier.fillMaxSize().padding(bottom = 90.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Widget'lar", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+        Surface(color = Panel, shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(22.dp)) {
+                Text(time, color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Light)
+                Text(day.replaceFirstChar { it.uppercase() }, color = SoftText)
+                Spacer(Modifier.height(18.dp))
+                Text("CEZEL • Zaman widget'ı", color = Violet, fontSize = 12.sp)
+            }
+        }
+        Text("Widget alanı", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text("Bu bölüm sonraki sürümlerde sistem widget'larını ve yeniden boyutlandırılabilir kartları destekleyecek.", color = SoftText, fontSize = 13.sp, lineHeight = 20.sp)
+    }
+}
+
+@Composable
+private fun SettingsPage(showLabels: Boolean, onLabels: (Boolean) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(bottom = 90.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Text("Ayarlar", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+        Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp)) {
+                Text("Görünüm", color = Violet, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Uygulama isimleri", color = Color.White, fontSize = 14.sp)
+                        Text("Ana ekranda ikonların altında göster", color = SoftText, fontSize = 11.sp)
+                    }
+                    Switch(checked = showLabels, onCheckedChange = onLabels)
+                }
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp)) {
+                Text("CEZEL Launcher", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text("Sürüm 0.1.0 • İlk geliştirme sürümü", color = SoftText, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+    }
+}
