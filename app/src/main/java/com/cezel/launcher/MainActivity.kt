@@ -81,27 +81,6 @@ class MainActivity : ComponentActivity() {
 private fun CezelApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("cezel_launcher", android.content.Context.MODE_PRIVATE) }
-    val widgetHost = remember { AppWidgetHost(context, CEZEL_APPWIDGET_HOST_ID) }
-    val widgetManager = remember { AppWidgetManager.getInstance(context) }
-    val initialHostedWidgetIds: List<Int> = prefs.getStringSet("hosted_widget_ids", emptySet())?.mapNotNull { value -> value.toIntOrNull() } ?: emptyList()
-    var hostedWidgetIds by remember { mutableStateOf<List<Int>>(initialHostedWidgetIds) }
-    fun persistWidgetIds(ids: List<Int>) {
-        hostedWidgetIds = ids.distinct()
-        prefs.edit().putStringSet("hosted_widget_ids", hostedWidgetIds.map { it.toString() }.toSet()).apply()
-    }
-    val widgetLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    DisposableEffect(widgetHost, widgetLifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> try { widgetHost.startListening() } catch (_: Exception) { }
-                Lifecycle.Event.ON_PAUSE -> try { widgetHost.stopListening() } catch (_: Exception) { }
-                else -> Unit
-            }
-        }
-        widgetLifecycleOwner.lifecycle.addObserver(observer)
-        if (widgetLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) try { widgetHost.startListening() } catch (_: Exception) { }
-        onDispose { widgetLifecycleOwner.lifecycle.removeObserver(observer); try { widgetHost.stopListening() } catch (_: Exception) { } }
-    }
     var apps by remember { mutableStateOf(emptyList<AppEntry>()) }
     var page by remember { mutableStateOf("home") }
     var wallpaperUri by remember { mutableStateOf(prefs.getString("wallpaper_uri", null)) }
