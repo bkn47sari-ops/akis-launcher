@@ -249,82 +249,88 @@ private fun HomePage(
     favoriteOrder: List<String>, onMoveFavorite: (String, Int) -> Unit, onRemoveFavorite: (AppEntry) -> Unit,
     wallpaper: android.graphics.Bitmap?, onLaunch: (AppEntry) -> Unit, onNavigate: (String) -> Unit
 ) {
-    var editing by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
     val time = remember(date) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(date) }
     val day = remember(date) { SimpleDateFormat("EEEE, d MMMM", Locale("tr")).format(date) }
+    val visibleApps = apps.filter { it.name.contains(query, ignoreCase = true) }
+        .sortedBy { it.name.lowercase(Locale.getDefault()) }
+    val groupedApps = visibleApps.groupBy { it.name.firstOrNull()?.uppercaseChar()?.toString() ?: "#" }
+        .toSortedMap()
     Box(Modifier.fillMaxSize()) {
         if (wallpaper != null) {
-            Image(bitmap = wallpaper.asImageBitmap(), contentDescription = "Duvar kağıdı", contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .48f)))
+            Image(bitmap = wallpaper.asImageBitmap(), contentDescription = "Duvar kağıdı",
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .54f)))
         }
-        Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                Text("CEZEL", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
-                Text("Daha fazlası için.", color = SoftText, fontSize = 11.sp)
+        Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("CEZEL", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
+                    Text("Minimal. Powerful. Yours.", color = SoftText, fontSize = 10.sp)
+                }
+                Surface(modifier = Modifier.clip(CircleShape).clickable { onNavigate("settings") },
+                    shape = CircleShape, color = Violet.copy(alpha = .16f)) {
+                    Icon(Icons.Rounded.Settings, "Ayarlar", tint = Violet, modifier = Modifier.padding(11.dp).size(20.dp))
+                }
             }
-            Surface(
-                modifier = Modifier.clip(CircleShape).clickable { onNavigate("settings") },
-                shape = CircleShape, color = Violet.copy(alpha = .15f)
+            Spacer(Modifier.height(22.dp))
+            Text(day.replaceFirstChar { it.uppercase() }, color = SoftText, fontSize = 13.sp)
+            Text(time, color = Color.White, fontSize = 64.sp, fontWeight = FontWeight.Light, letterSpacing = (-3).sp)
+            Spacer(Modifier.height(15.dp))
+            OutlinedTextField(
+                value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Uygulama ara…", color = SoftText) },
+                leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Violet) },
+                trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Temizle", tint = SoftText) } },
+                singleLine = true, shape = RoundedCornerShape(18.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Violet, unfocusedBorderColor = Color.White.copy(alpha = .10f),
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Violet,
+                    focusedContainerColor = Color(0x99171327), unfocusedContainerColor = Color(0x99171327)
+                )
+            )
+            Row(Modifier.fillMaxWidth().padding(top = 17.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("UYGULAMALAR", color = SoftText, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text("${visibleApps.size}", color = Violet, fontSize = 11.sp)
+                Spacer(Modifier.width(10.dp))
+                Text("Tümü  ›", color = Violet, fontSize = 12.sp, modifier = Modifier.clickable { onNavigate("apps") })
+            }
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(bottom = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Icon(Icons.Rounded.Settings, "Ayarlar", tint = Violet, modifier = Modifier.padding(11.dp).size(20.dp))
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Column {
-            Text(day.replaceFirstChar { it.uppercase() }, color = SoftText, fontSize = 14.sp)
-            Text(time, color = Color.White, fontSize = 68.sp, fontWeight = FontWeight.Light, letterSpacing = (-3).sp)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Sık kullanılanlar", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (editing) "Bitti" else "Düzenle", color = Violet, fontSize = 12.sp,
-                    modifier = Modifier.clickable { editing = !editing }.padding(end = 12.dp))
-                Text("Tümünü gör  ›", color = Violet, fontSize = 12.sp, modifier = Modifier.clickable { onNavigate("apps") })
-            }
-        }
-        val favoriteApps = apps.filter { favorites.contains(it.packageName) }
-            .sortedBy { favoriteOrder.indexOf(it.packageName).let { index -> if (index < 0) Int.MAX_VALUE else index } }.take(8)
-        if (favoriteApps.isNotEmpty()) {
-            if (editing) {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    favoriteApps.forEachIndexed { index, app ->
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.foundation.Image(app.icon.asImageBitmap(), app.name, Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)))
-                            Text(app.name, color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 10.dp), maxLines = 1)
-                            IconButton(onClick = { onMoveFavorite(app.packageName, -1) }, enabled = index > 0) {
-                                Icon(Icons.Rounded.KeyboardArrowUp, "Yukarı taşı", tint = if (index > 0) Violet else SoftText.copy(alpha = .3f))
-                            }
-                            IconButton(onClick = { onMoveFavorite(app.packageName, 1) }, enabled = index < favoriteApps.lastIndex) {
-                                Icon(Icons.Rounded.KeyboardArrowDown, "Aşağı taşı", tint = if (index < favoriteApps.lastIndex) Violet else SoftText.copy(alpha = .3f))
+                groupedApps.forEach { (letter, entries) ->
+                    item(key = "section_$letter") {
+                        Text(letter, color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 5.dp, top = 13.dp, bottom = 5.dp))
+                    }
+                    items(entries, key = { it.packageName }) { app ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+                                .clickable { onLaunch(app) }
+                                .padding(horizontal = 7.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Image(app.icon.asImageBitmap(), app.name,
+                                Modifier.size(iconSize.coerceIn(40f, 56f).dp).clip(RoundedCornerShape(13.dp)))
+                            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                                Text(app.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(categoryOf(app), color = SoftText, fontSize = 10.sp)
                             }
                             IconButton(onClick = { onRemoveFavorite(app) }) {
-                                Icon(Icons.Rounded.Close, "Favorilerden çıkar", tint = SoftText)
+                                Icon(if (favorites.contains(app.packageName)) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                    "Favorilere ekle", tint = if (favorites.contains(app.packageName)) Violet else SoftText.copy(alpha = .65f))
                             }
                         }
                     }
                 }
-            } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    favoriteApps.take(4).forEach { AppIcon(it, showLabels, iconSize, onLaunch) }
+                if (visibleApps.isEmpty()) {
+                    item { Text("Uygulama bulunamadı.", color = SoftText, modifier = Modifier.padding(18.dp)) }
                 }
             }
-        } else {
-            Text("Favori eklemek için uygulama listesindeki yıldız simgesini kullan.", color = SoftText, fontSize = 12.sp)
-        }
-        Surface(
-            modifier = Modifier.fillMaxWidth().clickable { onNavigate("apps") },
-            color = Color(0xCC1B172B), shape = RoundedCornerShape(22.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Violet.copy(alpha = .25f))
-        ) {
-            Row(Modifier.padding(horizontal = 17.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Search, null, tint = Violet)
-                Spacer(Modifier.width(12.dp))
-                Text("Uygulama ara…", color = SoftText, modifier = Modifier.weight(1f), fontSize = 14.sp)
-                Icon(Icons.Rounded.ArrowForward, null, tint = SoftText)
-            }
-        }
         }
     }
 }
