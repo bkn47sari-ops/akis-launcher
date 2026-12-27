@@ -718,13 +718,14 @@ private fun ControlTile(
 
 @Composable
 private fun NotificationCenterPage(onOpenAccessSettings: () -> Unit) {
+    val context = LocalContext.current
     val notifications by CezelNotificationStore.notifications.collectAsState()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("Bildirim Merkezi", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
-        Text("Bildirimlerin tek yerde, kronolojik sırada.", color = SoftText, fontSize = 12.sp)
+        Text("${notifications.size} etkin bildirim", color = SoftText, fontSize = 12.sp)
         Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
             Row(
                 Modifier.fillMaxWidth().clickable { onOpenAccessSettings() }.padding(16.dp),
@@ -748,10 +749,21 @@ private fun NotificationCenterPage(onOpenAccessSettings: () -> Unit) {
             }
         } else {
             notifications.forEach { item ->
-                Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    color = Panel,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        try {
+                            item.contentIntent?.send()
+                                ?: context.packageManager.getLaunchIntentForPackage(item.packageName)?.let { context.startActivity(it) }
+                        } catch (_: Exception) {
+                            android.widget.Toast.makeText(context, "Bildirim açılamadı.", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                ) {
                     Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(item.packageName.substringAfterLast('.'), color = Violet, fontSize = 10.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                            Text(item.appName, color = Violet, fontSize = 10.sp, modifier = Modifier.weight(1f), maxLines = 1)
                             Text(
                                 SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(item.postedAt)),
                                 color = SoftText, fontSize = 10.sp
@@ -759,6 +771,7 @@ private fun NotificationCenterPage(onOpenAccessSettings: () -> Unit) {
                         }
                         Text(item.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         if (item.message.isNotBlank()) Text(item.message, color = SoftText, fontSize = 12.sp, lineHeight = 17.sp)
+                        Text("Açmak için dokun", color = Violet.copy(alpha = .85f), fontSize = 10.sp, modifier = Modifier.padding(top = 3.dp))
                     }
                 }
             }
