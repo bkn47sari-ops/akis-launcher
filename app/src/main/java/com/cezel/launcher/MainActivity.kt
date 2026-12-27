@@ -305,6 +305,7 @@ private fun HomePage(
     favoriteOrder: List<String>, onMoveFavorite: (String, Int) -> Unit, onRemoveFavorite: (AppEntry) -> Unit,
     wallpaper: android.graphics.Bitmap?, widgetHost: AppWidgetHost, widgetIds: List<Int>, onLaunch: (AppEntry) -> Unit, onNavigate: (String) -> Unit
 ) {
+    val homeContext = LocalContext.current
     var query by remember { mutableStateOf("") }
     val time = remember(date) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(date) }
     val day = remember(date) { SimpleDateFormat("EEEE, d MMMM", Locale("tr")).format(date) }
@@ -363,7 +364,7 @@ private fun HomePage(
                 )
             )
             if (widgetIds.isNotEmpty()) {
-                val widgetManager = remember { AppWidgetManager.getInstance(androidx.compose.ui.platform.LocalContext.current) }
+                val widgetManager = remember(homeContext) { AppWidgetManager.getInstance(homeContext) }
                 Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("WIDGET'LAR", color = SoftText, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
