@@ -304,6 +304,10 @@ private fun HomePage(
                         shape = CircleShape, color = Violet.copy(alpha = .16f)) {
                         Icon(Icons.Rounded.Tune, "Kontrol merkezi", tint = Violet, modifier = Modifier.padding(11.dp).size(20.dp))
                     }
+                    Surface(modifier = Modifier.clip(CircleShape).clickable { onNavigate("widgets") },
+                        shape = CircleShape, color = Violet.copy(alpha = .16f)) {
+                        Icon(Icons.Rounded.Widgets, "Widgetlar", tint = Violet, modifier = Modifier.padding(11.dp).size(20.dp))
+                    }
                     Surface(modifier = Modifier.clip(CircleShape).clickable { onNavigate("settings") },
                         shape = CircleShape, color = Violet.copy(alpha = .16f)) {
                         Icon(Icons.Rounded.Settings, "Ayarlar", tint = Violet, modifier = Modifier.padding(11.dp).size(20.dp))
