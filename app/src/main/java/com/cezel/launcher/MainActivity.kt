@@ -724,8 +724,17 @@ private fun NotificationCenterPage(onOpenAccessSettings: () -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Bildirim Merkezi", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
-        Text("${notifications.size} etkin bildirim", color = SoftText, fontSize = 12.sp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Bildirim Merkezi", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+                Text("${notifications.size} etkin bildirim", color = SoftText, fontSize = 12.sp)
+            }
+            if (notifications.isNotEmpty()) {
+                TextButton(onClick = { CezelNotificationStore.dismissAll() }) {
+                    Text("Tümünü temizle", color = Violet, fontSize = 11.sp)
+                }
+            }
+        }
         Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
             Row(
                 Modifier.fillMaxWidth().clickable { onOpenAccessSettings() }.padding(16.dp),
@@ -768,6 +777,9 @@ private fun NotificationCenterPage(onOpenAccessSettings: () -> Unit) {
                                 SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(item.postedAt)),
                                 color = SoftText, fontSize = 10.sp
                             )
+                            IconButton(onClick = { CezelNotificationStore.dismiss(item.key) }, modifier = Modifier.size(30.dp)) {
+                                Icon(Icons.Rounded.Close, "Bildirimi temizle", tint = SoftText, modifier = Modifier.size(16.dp))
+                            }
                         }
                         Text(item.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         if (item.message.isNotBlank()) Text(item.message, color = SoftText, fontSize = 12.sp, lineHeight = 17.sp)
