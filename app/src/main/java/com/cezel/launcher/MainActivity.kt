@@ -70,6 +70,7 @@ private fun CezelApp() {
     var search by remember { mutableStateOf("") }
     val prefs = remember { context.getSharedPreferences("cezel_launcher", android.content.Context.MODE_PRIVATE) }
     var showLabels by remember { mutableStateOf(prefs.getBoolean("show_labels", true)) }
+    var iconSize by remember { mutableFloatStateOf(prefs.getInt("icon_size", 52).toFloat()) }
     var favorites by remember { mutableStateOf(prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
     fun toggleFavorite(app: AppEntry) {
         val updated = favorites.toMutableSet()
@@ -135,8 +136,8 @@ private fun CezelApp() {
                     when (target) {
                         "apps" -> AppDrawer(apps, search, { search = it }, favorites, ::toggleFavorite, { launchApp(context, it) }, { page = "home" })
                         "widgets" -> WidgetPage(clock)
-                        "settings" -> SettingsPage(showLabels, { showLabels = it; prefs.edit().putBoolean("show_labels", it).apply() })
-                        else -> HomePage(clock, apps, showLabels, favorites, { launchApp(context, it) }, { page = it })
+                        "settings" -> SettingsPage(showLabels, { showLabels = it; prefs.edit().putBoolean("show_labels", it).apply() }, iconSize, { iconSize = it; prefs.edit().putInt("icon_size", it.toInt()).apply() })
+                        else -> HomePage(clock, apps, showLabels, iconSize, favorites, { launchApp(context, it) }, { page = it })
                     }
                 }
             }
@@ -204,7 +205,7 @@ private fun launchApp(context: android.content.Context, app: AppEntry) {
 
 @Composable
 private fun HomePage(
-    date: Date, apps: List<AppEntry>, showLabels: Boolean, favorites: Set<String>,
+    date: Date, apps: List<AppEntry>, showLabels: Boolean, iconSize: Float, favorites: Set<String>,
     onLaunch: (AppEntry) -> Unit, onNavigate: (String) -> Unit
 ) {
     val time = remember(date) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(date) }
@@ -234,7 +235,7 @@ private fun HomePage(
         val favoriteApps = apps.filter { favorites.contains(it.packageName) }.take(8)
         if (favoriteApps.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                favoriteApps.take(4).forEach { AppIcon(it, showLabels, onLaunch) }
+                favoriteApps.take(4).forEach { AppIcon(it, showLabels, iconSize, onLaunch) }
             }
         } else {
             Text("Uygulamalar yükleniyor…", color = SoftText)
@@ -335,7 +336,7 @@ private fun InfoTile(title: String, body: String, icon: androidx.compose.ui.grap
 }
 
 @Composable
-private fun AppIcon(app: AppEntry, showLabel: Boolean, onLaunch: (AppEntry) -> Unit) {
+private fun AppIcon(app: AppEntry, showLabel: Boolean, iconSize: Float, onLaunch: (AppEntry) -> Unit) {
     Column(
         modifier = Modifier.width(68.dp).clickable { onLaunch(app) },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -343,7 +344,7 @@ private fun AppIcon(app: AppEntry, showLabel: Boolean, onLaunch: (AppEntry) -> U
     ) {
         androidx.compose.foundation.Image(
             bitmap = app.icon.asImageBitmap(), contentDescription = app.name,
-            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(15.dp))
+            modifier = Modifier.size(iconSize.dp).clip(RoundedCornerShape(15.dp))
         )
         if (showLabel) Text(app.name, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -423,7 +424,7 @@ private fun WidgetPage(date: Date) {
 }
 
 @Composable
-private fun SettingsPage(showLabels: Boolean, onLabels: (Boolean) -> Unit) {
+private fun SettingsPage(showLabels: Boolean, onLabels: (Boolean) -> Unit, iconSize: Float, onIconSize: (Float) -> Unit) {
     Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 116.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text("Ayarlar", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
         Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
@@ -436,6 +437,15 @@ private fun SettingsPage(showLabels: Boolean, onLabels: (Boolean) -> Unit) {
                     }
                     Switch(checked = showLabels, onCheckedChange = onLabels)
                 }
+                Divider(color = Color.White.copy(alpha = .08f), modifier = Modifier.padding(vertical = 14.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Simge boyutu", color = Color.White, fontSize = 14.sp)
+                        Text("${iconSize.toInt()} dp", color = SoftText, fontSize = 11.sp)
+                    }
+                    Text("A", color = Violet, fontSize = 20.sp)
+                }
+                Slider(value = iconSize, onValueChange = onIconSize, valueRange = 40f..68f, steps = 6)
             }
         }
         Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
