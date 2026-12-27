@@ -178,7 +178,7 @@ private fun CezelApp() {
                     when (target) {
                         "apps" -> AppDrawer(apps.filterNot { hiddenApps.contains(it.packageName) }, search, { search = it }, favorites, ::toggleFavorite, hiddenApps, ::toggleHidden, { launchApp(context, it) }, { page = "home" })
                         "widgets" -> WidgetPage(clock)
-                        "settings" -> SettingsPage(showLabels, { showLabels = it; prefs.edit().putBoolean("show_labels", it).apply() }, iconSize, { iconSize = it; prefs.edit().putInt("icon_size", it.toInt()).apply() }, apps.filter { hiddenApps.contains(it.packageName) }, ::toggleHidden, { wallpaperPicker.launch(arrayOf("image/*")) }, { wallpaperUri = null; prefs.edit().remove("wallpaper_uri").apply() })
+                        "settings" -> SettingsPage(showCategory, { showCategory = it; prefs.edit().putBoolean("show_category", it).apply() }, compactList, { compactList = it; prefs.edit().putBoolean("compact_list", it).apply() }, showAlphabetHeaders, { showAlphabetHeaders = it; prefs.edit().putBoolean("alphabet_headers", it).apply() }, iconSize, { iconSize = it; prefs.edit().putInt("icon_size", it.toInt()).apply() }, apps.filter { hiddenApps.contains(it.packageName) }, ::toggleHidden, { wallpaperPicker.launch(arrayOf("image/*")) }, { wallpaperUri = null; prefs.edit().remove("wallpaper_uri").apply() }, { context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) })
                         else -> HomePage(clock, apps.filterNot { hiddenApps.contains(it.packageName) }, showCategory, compactList, showAlphabetHeaders, iconSize, favorites, favoriteOrder, ::moveFavorite, ::toggleFavorite, wallpaper, { launchApp(context, it) }, { page = it })
                     }
                 }
@@ -517,56 +517,81 @@ private fun WidgetPage(date: Date) {
 }
 
 @Composable
-private fun SettingsPage(showLabels: Boolean, onLabels: (Boolean) -> Unit, iconSize: Float, onIconSize: (Float) -> Unit, hiddenApps: List<AppEntry>, onUnhide: (AppEntry) -> Unit, onChooseWallpaper: () -> Unit, onClearWallpaper: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 116.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Text("Ayarlar", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
-        Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(18.dp)) {
-                Text("Görünüm", color = Violet, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Uygulama isimleri", color = Color.White, fontSize = 14.sp)
-                        Text("Ana ekranda ikonların altında göster", color = SoftText, fontSize = 11.sp)
-                    }
-                    Switch(checked = showLabels, onCheckedChange = onLabels)
-                }
-                Divider(color = Color.White.copy(alpha = .08f), modifier = Modifier.padding(vertical = 14.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Simge boyutu", color = Color.White, fontSize = 14.sp)
-                        Text("${iconSize.toInt()} dp", color = SoftText, fontSize = 11.sp)
-                    }
-                    Text("A", color = Violet, fontSize = 20.sp)
-                }
-                Slider(value = iconSize, onValueChange = onIconSize, valueRange = 40f..68f, steps = 6)
-                Divider(color = Color.White.copy(alpha = .08f), modifier = Modifier.padding(vertical = 14.dp))
-                Text("Duvar kağıdı", color = Color.White, fontSize = 14.sp)
-                Text("Galeriden kendi görselini seç", color = SoftText, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
-                    Button(onClick = onChooseWallpaper, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("Fotoğraf seç") }
-                    OutlinedButton(onClick = onClearWallpaper) { Text("Sıfırla") }
-                }
-            }
-        }
-        if (hiddenApps.isNotEmpty()) {
-            Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Gizlenen uygulamalar", color = Violet, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    hiddenApps.forEach { app ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.foundation.Image(app.icon.asImageBitmap(), app.name, Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)))
-                            Text(app.name, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(start = 10.dp))
-                            Text("Geri göster", color = Violet, fontSize = 12.sp, modifier = Modifier.clickable { onUnhide(app) }.padding(8.dp))
-                        }
-                    }
-                }
-            }
-        }
-        Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(18.dp)) {
-                Text("CEZEL Launcher", color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text("Sürüm 0.1.0 • İlk geliştirme sürümü", color = SoftText, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-            }
-        }
+private fun SettingsPage(
+ showCategory:Boolean,onShowCategory:(Boolean)->Unit,compactList:Boolean,onCompactList:(Boolean)->Unit,
+ showAlphabetHeaders:Boolean,onShowAlphabetHeaders:(Boolean)->Unit,iconSize:Float,onIconSize:(Float)->Unit,
+ hiddenApps:List<AppEntry>,onUnhide:(AppEntry)->Unit,onChooseWallpaper:()->Unit,onClearWallpaper:()->Unit,onOpenSystemSettings:()->Unit
+) {
+ Column(Modifier.fillMaxSize().padding(top=8.dp,bottom=22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+  Text("CEZEL Ayarları",color=Color.White,fontSize=27.sp,fontWeight=FontWeight.SemiBold)
+  Text("Arayüzünü ve cihaz deneyimini yönet.",color=SoftText,fontSize=12.sp)
+  Surface(color=Panel,shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()) {
+   Column(Modifier.padding(18.dp)) {
+    Text("ANA EKRAN",color=Violet,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=1.5.sp)
+    SettingSwitch("Kategori bilgileri","Uygulama adlarının altında kategori göster",showCategory,onShowCategory)
+    Divider(color=Color.White.copy(alpha=.08f))
+    SettingSwitch("Kompakt liste","Uygulamalar arasındaki boşluğu azalt",compactList,onCompactList)
+    Divider(color=Color.White.copy(alpha=.08f))
+    SettingSwitch("Alfabetik başlıklar","Uygulamaları harf gruplarına ayır",showAlphabetHeaders,onShowAlphabetHeaders)
+    Divider(color=Color.White.copy(alpha=.08f),modifier=Modifier.padding(vertical=12.dp))
+    Text("Simge boyutu: \${iconSize.toInt()} dp",color=Color.White,fontSize=14.sp)
+    Slider(value=iconSize,onValueChange=onIconSize,valueRange=40f..56f,steps=7)
+   }
+  }
+  Surface(color=Panel,shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()) {
+   Column(Modifier.padding(18.dp)) {
+    Text("KİŞİSELLEŞTİRME",color=Violet,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=1.5.sp)
+    Text("Duvar kağıdı",color=Color.White,fontSize=14.sp,modifier=Modifier.padding(top=14.dp))
+    Text("Ana ekran arka planını değiştir.",color=SoftText,fontSize=11.sp,modifier=Modifier.padding(top=3.dp))
+    Row(horizontalArrangement=Arrangement.spacedBy(10.dp),modifier=Modifier.padding(top=10.dp)) {
+     Button(onClick=onChooseWallpaper,colors=ButtonDefaults.buttonColors(containerColor=Violet)){Text("Fotoğraf seç")}
+     OutlinedButton(onClick=onClearWallpaper){Text("Varsayılana dön")}
     }
+   }
+  }
+  Surface(color=Panel,shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()) {
+   Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    Text("UYGULAMA YÖNETİMİ",color=Violet,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=1.5.sp)
+    Text("Gizlenen uygulamalar",color=Color.White,fontSize=14.sp,modifier=Modifier.padding(top=4.dp))
+    if(hiddenApps.isEmpty()) Text("Gizlenmiş uygulama yok.",color=SoftText,fontSize=12.sp)
+    else hiddenApps.forEach { app ->
+     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+      Image(app.icon.asImageBitmap(),app.name,Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)))
+      Text(app.name,color=Color.White,fontSize=13.sp,modifier=Modifier.weight(1f).padding(start=10.dp))
+      Text("Geri göster",color=Violet,fontSize=12.sp,modifier=Modifier.clickable{onUnhide(app)}.padding(8.dp))
+     }
+    }
+   }
+  }
+  Surface(color=Panel,shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()) {
+   Column(Modifier.padding(18.dp)) {
+    Text("CİHAZ",color=Violet,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=1.5.sp)
+    Row(Modifier.fillMaxWidth().clickable{onOpenSystemSettings()}.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+     Icon(Icons.Rounded.Settings,null,tint=Violet)
+     Column(Modifier.weight(1f).padding(start=12.dp)) {
+      Text("Android sistem ayarları",color=Color.White,fontSize=14.sp)
+      Text("Bağlantı, pil, ekran ve güvenlik ayarlarını aç",color=SoftText,fontSize=11.sp)
+     }
+     Icon(Icons.Rounded.ChevronRight,null,tint=SoftText)
+    }
+   }
+  }
+  Surface(color=Panel,shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()) {
+   Column(Modifier.padding(18.dp)) {
+    Text("CEZEL OS EXPERIENCE",color=Color.White,fontWeight=FontWeight.SemiBold)
+    Text("Sürüm 0.2.0.0 • Android üzerinde geliştirilen CEZEL sistem arayüzü",color=SoftText,fontSize=11.sp,modifier=Modifier.padding(top=6.dp))
+   }
+  }
+ }
+}
+
+@Composable
+private fun SettingSwitch(title:String,description:String,checked:Boolean,onCheckedChange:(Boolean)->Unit) {
+ Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+  Column(Modifier.weight(1f).padding(end=12.dp)) {
+   Text(title,color=Color.White,fontSize=14.sp)
+   Text(description,color=SoftText,fontSize=11.sp,lineHeight=15.sp)
+  }
+  Switch(checked=checked,onCheckedChange=onCheckedChange)
+ }
 }
