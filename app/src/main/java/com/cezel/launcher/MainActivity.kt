@@ -24,6 +24,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -527,7 +528,7 @@ private fun SettingsPage(
  showAlphabetHeaders:Boolean,onShowAlphabetHeaders:(Boolean)->Unit,iconSize:Float,onIconSize:(Float)->Unit,
  hiddenApps:List<AppEntry>,onUnhide:(AppEntry)->Unit,onChooseWallpaper:()->Unit,onClearWallpaper:()->Unit,onOpenSystemSettings:()->Unit
 ) {
- Column(Modifier.fillMaxSize().padding(top=8.dp,bottom=22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top=8.dp,bottom=22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
   Text("CEZEL Ayarları",color=Color.White,fontSize=27.sp,fontWeight=FontWeight.SemiBold)
   Text("Arayüzünü ve cihaz deneyimini yönet.",color=SoftText,fontSize=12.sp)
   Surface(color=Panel,shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()) {
