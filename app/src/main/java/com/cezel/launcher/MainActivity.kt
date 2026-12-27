@@ -544,15 +544,22 @@ private fun WidgetPage(date: Date) {
     val prefs = remember { context.getSharedPreferences("cezel_launcher", android.content.Context.MODE_PRIVATE) }
     val host = remember { AppWidgetHost(context, CEZEL_APPWIDGET_HOST_ID) }
     val manager = remember { AppWidgetManager.getInstance(context) }
-    val initialWidgetIds: List<Int> = prefs.getStringSet("hosted_widget_ids", emptySet())
-        ?.mapNotNull { value -> value.toIntOrNull() }
-        ?: emptyList()
-    var widgetIds by remember { mutableStateOf<List<Int>>(initialWidgetIds) }
+    val initialWidgetIds: List<Int> = remember {
+        val savedOrder = prefs.getString("hosted_widget_order", "").orEmpty()
+            .split("|").mapNotNull { it.toIntOrNull() }
+        val savedIds = prefs.getStringSet("hosted_widget_ids", emptySet())
+            ?.mapNotNull { it.toIntOrNull() }.orEmpty()
+        (savedOrder.filter { savedIds.contains(it) } + savedIds.filterNot { savedOrder.contains(it) }).distinct()
+    }
+    var widgetIds by remember { mutableStateOf(initialWidgetIds) }
     var refresh by remember { mutableIntStateOf(0) }
     var pendingWidgetId by remember { mutableIntStateOf(-1) }
     fun saveWidget(id: Int) {
         widgetIds = (widgetIds + id).distinct()
-        prefs.edit().putStringSet("hosted_widget_ids", widgetIds.map { it.toString() }.toSet()).apply()
+        prefs.edit()
+            .putStringSet("hosted_widget_ids", widgetIds.map { it.toString() }.toSet())
+            .putString("hosted_widget_order", widgetIds.joinToString("|"))
+            .apply()
         pendingWidgetId = -1
         refresh++
     }
@@ -599,6 +606,17 @@ private fun WidgetPage(date: Date) {
             host.deleteAppWidgetId(id)
         }
     }
+    fun moveWidget(id: Int, direction: Int) {
+        val index = widgetIds.indexOf(id)
+        val target = index + direction
+        if (index < 0 || target !in widgetIds.indices) return
+        val updated = widgetIds.toMutableList()
+        val item = updated.removeAt(index)
+        updated.add(target, item)
+        widgetIds = updated
+        prefs.edit().putString("hosted_widget_order", updated.joinToString("|")).apply()
+        refresh++
+    }
     val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
     val day = SimpleDateFormat("EEEE, d MMMM", Locale("tr")).format(date)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -640,10 +658,19 @@ private fun WidgetPage(date: Date) {
                         Column(Modifier.padding(10.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(info.loadLabel(context.packageManager).toString(), color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                                IconButton(onClick = { moveWidget(id, -1) }, enabled = widgetIds.indexOf(id) > 0) {
+                                    Icon(Icons.Rounded.ArrowUpward, "Yukarı taşı", tint = if (widgetIds.indexOf(id) > 0) SoftText else SoftText.copy(alpha = .3f))
+                                }
+                                IconButton(onClick = { moveWidget(id, 1) }, enabled = widgetIds.indexOf(id) < widgetIds.lastIndex) {
+                                    Icon(Icons.Rounded.ArrowDownward, "Aşağı taşı", tint = if (widgetIds.indexOf(id) < widgetIds.lastIndex) SoftText else SoftText.copy(alpha = .3f))
+                                }
                                 IconButton(onClick = {
                                     host.deleteAppWidgetId(id)
                                     widgetIds = widgetIds - id
-                                    prefs.edit().putStringSet("hosted_widget_ids", widgetIds.map { it.toString() }.toSet()).apply()
+                                    prefs.edit()
+                                        .putStringSet("hosted_widget_ids", widgetIds.map { it.toString() }.toSet())
+                                        .putString("hosted_widget_order", widgetIds.joinToString("|"))
+                                        .apply()
                                 }) { Icon(Icons.Rounded.Close, "Widget'ı kaldır", tint = SoftText) }
                             }
                             key(id, refresh) {
