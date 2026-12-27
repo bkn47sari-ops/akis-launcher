@@ -72,6 +72,18 @@ private fun CezelApp() {
     var showLabels by remember { mutableStateOf(prefs.getBoolean("show_labels", true)) }
     var iconSize by remember { mutableFloatStateOf(prefs.getInt("icon_size", 52).toFloat()) }
     var favorites by remember { mutableStateOf(prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
+    var favoriteOrder by remember { mutableStateOf(prefs.getString("favorite_order", "")?.split("|")?.filter { it.isNotBlank() } ?: emptyList()) }
+    fun moveFavorite(packageName: String, direction: Int) {
+        val ordered = (favoriteOrder.filter { favorites.contains(it) } + favorites.filterNot { favoriteOrder.contains(it) }).toMutableList()
+        val index = ordered.indexOf(packageName)
+        val target = index + direction
+        if (index >= 0 && target in ordered.indices) {
+            val item = ordered.removeAt(index)
+            ordered.add(target, item)
+            favoriteOrder = ordered
+            prefs.edit().putString("favorite_order", ordered.joinToString("|")).apply()
+        }
+    }
     var hiddenApps by remember { mutableStateOf(prefs.getStringSet("hidden_apps", emptySet())?.toSet() ?: emptySet()) }
     fun toggleHidden(app: AppEntry) {
         val updated = hiddenApps.toMutableSet()
@@ -83,7 +95,9 @@ private fun CezelApp() {
         val updated = favorites.toMutableSet()
         if (!updated.add(app.packageName)) updated.remove(app.packageName)
         favorites = updated
-        prefs.edit().putStringSet("favorites", updated).apply()
+        val order = (favoriteOrder.filter { updated.contains(it) } + updated.filterNot { favoriteOrder.contains(it) })
+        favoriteOrder = order
+        prefs.edit().putStringSet("favorites", updated).putString("favorite_order", order.joinToString("|")).apply()
     }
     var drawerOpen by remember { mutableStateOf(false) }
     var edgeDrag by remember { mutableFloatStateOf(0f) }
@@ -144,7 +158,7 @@ private fun CezelApp() {
                         "apps" -> AppDrawer(apps.filterNot { hiddenApps.contains(it.packageName) }, search, { search = it }, favorites, ::toggleFavorite, hiddenApps, ::toggleHidden, { launchApp(context, it) }, { page = "home" })
                         "widgets" -> WidgetPage(clock)
                         "settings" -> SettingsPage(showLabels, { showLabels = it; prefs.edit().putBoolean("show_labels", it).apply() }, iconSize, { iconSize = it; prefs.edit().putInt("icon_size", it.toInt()).apply() }, apps.filter { hiddenApps.contains(it.packageName) }, ::toggleHidden)
-                        else -> HomePage(clock, apps.filterNot { hiddenApps.contains(it.packageName) }, showLabels, iconSize, favorites, { launchApp(context, it) }, { page = it })
+                        else -> HomePage(clock, apps.filterNot { hiddenApps.contains(it.packageName) }, showLabels, iconSize, favorites, favoriteOrder, ::moveFavorite, ::toggleFavorite, { launchApp(context, it) }, { page = it })
                     }
                 }
             }
@@ -214,8 +228,10 @@ private fun launchApp(context: android.content.Context, app: AppEntry) {
 @Composable
 private fun HomePage(
     date: Date, apps: List<AppEntry>, showLabels: Boolean, iconSize: Float, favorites: Set<String>,
+    favoriteOrder: List<String>, onMoveFavorite: (String, Int) -> Unit, onRemoveFavorite: (AppEntry) -> Unit,
     onLaunch: (AppEntry) -> Unit, onNavigate: (String) -> Unit
 ) {
+    var editing by remember { mutableStateOf(false) }
     val time = remember(date) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(date) }
     val day = remember(date) { SimpleDateFormat("EEEE, d MMMM", Locale("tr")).format(date) }
     Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -238,15 +254,41 @@ private fun HomePage(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Sık kullanılanlar", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            Text("Tümünü gör  ›", color = Violet, fontSize = 12.sp, modifier = Modifier.clickable { onNavigate("apps") })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (editing) "Bitti" else "Düzenle", color = Violet, fontSize = 12.sp,
+                    modifier = Modifier.clickable { editing = !editing }.padding(end = 12.dp))
+                Text("Tümünü gör  ›", color = Violet, fontSize = 12.sp, modifier = Modifier.clickable { onNavigate("apps") })
+            }
         }
-        val favoriteApps = apps.filter { favorites.contains(it.packageName) }.take(8)
+        val favoriteApps = apps.filter { favorites.contains(it.packageName) }
+            .sortedBy { favoriteOrder.indexOf(it.packageName).let { index -> if (index < 0) Int.MAX_VALUE else index } }.take(8)
         if (favoriteApps.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                favoriteApps.take(4).forEach { AppIcon(it, showLabels, iconSize, onLaunch) }
+            if (editing) {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    favoriteApps.forEachIndexed { index, app ->
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.foundation.Image(app.icon.asImageBitmap(), app.name, Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)))
+                            Text(app.name, color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 10.dp), maxLines = 1)
+                            IconButton(onClick = { onMoveFavorite(app.packageName, -1) }, enabled = index > 0) {
+                                Icon(Icons.Rounded.KeyboardArrowUp, "Yukarı taşı", tint = if (index > 0) Violet else SoftText.copy(alpha = .3f))
+                            }
+                            IconButton(onClick = { onMoveFavorite(app.packageName, 1) }, enabled = index < favoriteApps.lastIndex) {
+                                Icon(Icons.Rounded.KeyboardArrowDown, "Aşağı taşı", tint = if (index < favoriteApps.lastIndex) Violet else SoftText.copy(alpha = .3f))
+                            }
+                            IconButton(onClick = { onRemoveFavorite(app) }) {
+                                Icon(Icons.Rounded.Close, "Favorilerden çıkar", tint = SoftText)
+                            }
+                        }
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    favoriteApps.take(4).forEach { AppIcon(it, showLabels, iconSize, onLaunch) }
+                }
             }
         } else {
-            Text("Uygulamalar yükleniyor…", color = SoftText)
+            Text("Favori eklemek için uygulama listesindeki yıldız simgesini kullan.", color = SoftText, fontSize = 12.sp)
         }
         Surface(
             modifier = Modifier.fillMaxWidth().clickable { onNavigate("apps") },
