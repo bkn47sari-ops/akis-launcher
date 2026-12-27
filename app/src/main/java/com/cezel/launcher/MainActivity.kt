@@ -81,6 +81,38 @@ class MainActivity : ComponentActivity() {
 private fun CezelApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("cezel_launcher", android.content.Context.MODE_PRIVATE) }
+    val widgetHost = remember { AppWidgetHost(context, CEZEL_APPWIDGET_HOST_ID) }
+    val widgetManager = remember { AppWidgetManager.getInstance(context) }
+    var widgetIds by remember {
+        val savedOrder = prefs.getString("hosted_widget_order", "").orEmpty().split("|").mapNotNull { it.toIntOrNull() }
+        val savedIds = prefs.getStringSet("hosted_widget_ids", emptySet())?.mapNotNull { it.toIntOrNull() }.orEmpty()
+        mutableStateOf((savedOrder.filter { savedIds.contains(it) } + savedIds.filterNot { savedOrder.contains(it) }).distinct())
+    }
+    fun updateWidgetIds(updated: List<Int>) {
+        widgetIds = updated.distinct()
+        prefs.edit()
+            .putStringSet("hosted_widget_ids", widgetIds.map { it.toString() }.toSet())
+            .putString("hosted_widget_order", widgetIds.joinToString("|"))
+            .apply()
+    }
+    val widgetLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(widgetHost, widgetLifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> try { widgetHost.startListening() } catch (_: Exception) { }
+                Lifecycle.Event.ON_PAUSE -> try { widgetHost.stopListening() } catch (_: Exception) { }
+                else -> Unit
+            }
+        }
+        widgetLifecycleOwner.lifecycle.addObserver(observer)
+        if (widgetLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            try { widgetHost.startListening() } catch (_: Exception) { }
+        }
+        onDispose {
+            widgetLifecycleOwner.lifecycle.removeObserver(observer)
+            try { widgetHost.stopListening() } catch (_: Exception) { }
+        }
+    }
     var apps by remember { mutableStateOf(emptyList<AppEntry>()) }
     var page by remember { mutableStateOf("home") }
     var wallpaperUri by remember { mutableStateOf(prefs.getString("wallpaper_uri", null)) }
@@ -187,7 +219,7 @@ private fun CezelApp() {
                 ) { target ->
                     when (target) {
                         "apps" -> AppDrawer(apps.filterNot { hiddenApps.contains(it.packageName) }, search, { search = it }, favorites, ::toggleFavorite, hiddenApps, ::toggleHidden, { launchApp(context, it) }, { page = "home" })
-                        "widgets" -> WidgetPage(clock)
+                        "widgets" -> WidgetPage(clock, widgetHost, widgetIds, ::updateWidgetIds)
                         "control" -> ControlCenterPage(
                             onOpenPanel = { action ->
                                 try { context.startActivity(Intent(action)) }
@@ -200,7 +232,7 @@ private fun CezelApp() {
                             onOpenAccessSettings = { context.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) }
                         )
                         "settings" -> SettingsPage(showCategory, { showCategory = it; prefs.edit().putBoolean("show_category", it).apply() }, compactList, { compactList = it; prefs.edit().putBoolean("compact_list", it).apply() }, showAlphabetHeaders, { showAlphabetHeaders = it; prefs.edit().putBoolean("alphabet_headers", it).apply() }, iconSize, { iconSize = it; prefs.edit().putInt("icon_size", it.toInt()).apply() }, apps.filter { hiddenApps.contains(it.packageName) }, ::toggleHidden, { wallpaperPicker.launch(arrayOf("image/*")) }, { wallpaperUri = null; prefs.edit().remove("wallpaper_uri").apply() }, { context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) })
-                        else -> HomePage(clock, apps.filterNot { hiddenApps.contains(it.packageName) }, showCategory, compactList, showAlphabetHeaders, iconSize, favorites, favoriteOrder, ::moveFavorite, ::toggleFavorite, wallpaper, { launchApp(context, it) }, { page = it })
+                        else -> HomePage(clock, apps.filterNot { hiddenApps.contains(it.packageName) }, showCategory, compactList, showAlphabetHeaders, iconSize, favorites, favoriteOrder, ::moveFavorite, ::toggleFavorite, wallpaper, widgetHost, widgetIds, { launchApp(context, it) }, { page = it })
                     }
                 }
             }
@@ -271,7 +303,7 @@ private fun launchApp(context: android.content.Context, app: AppEntry) {
 private fun HomePage(
     date: Date, apps: List<AppEntry>, showCategory: Boolean, compactList: Boolean, showAlphabetHeaders: Boolean, iconSize: Float, favorites: Set<String>,
     favoriteOrder: List<String>, onMoveFavorite: (String, Int) -> Unit, onRemoveFavorite: (AppEntry) -> Unit,
-    wallpaper: android.graphics.Bitmap?, onLaunch: (AppEntry) -> Unit, onNavigate: (String) -> Unit
+    wallpaper: android.graphics.Bitmap?, widgetHost: AppWidgetHost, widgetIds: List<Int>, onLaunch: (AppEntry) -> Unit, onNavigate: (String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     val time = remember(date) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(date) }
@@ -330,6 +362,32 @@ private fun HomePage(
                     focusedContainerColor = Color(0x99171327), unfocusedContainerColor = Color(0x99171327)
                 )
             )
+            if (widgetIds.isNotEmpty()) {
+                val widgetManager = remember { AppWidgetManager.getInstance(androidx.compose.ui.platform.LocalContext.current) }
+                Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("WIDGET'LAR", color = SoftText, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        Text("Yönet  ›", color = Violet, fontSize = 11.sp, modifier = Modifier.clickable { onNavigate("widgets") })
+                    }
+                    widgetIds.forEach { widgetId ->
+                        val provider = remember(widgetId) { widgetManager.getAppWidgetInfo(widgetId) }
+                        if (provider != null) {
+                            Surface(
+                                color = Color(0x99171327),
+                                shape = RoundedCornerShape(18.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .08f))
+                            ) {
+                                AndroidView(
+                                    factory = { viewContext -> widgetHost.createView(viewContext, widgetId, provider).apply { setAppWidget(widgetId, provider) } },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp, max = 190.dp).padding(8.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             Row(Modifier.fillMaxWidth().padding(top = 17.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("UYGULAMALAR", color = SoftText, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
@@ -538,28 +596,13 @@ private fun AppDrawer(
 }
 
 @Composable
-private fun WidgetPage(date: Date) {
+private fun WidgetPage(date: Date, host: AppWidgetHost, widgetIds: List<Int>, onWidgetIdsChange: (List<Int>) -> Unit) {
     val context = LocalContext.current
-    val activity = context as? ComponentActivity
-    val prefs = remember { context.getSharedPreferences("cezel_launcher", android.content.Context.MODE_PRIVATE) }
-    val host = remember { AppWidgetHost(context, CEZEL_APPWIDGET_HOST_ID) }
     val manager = remember { AppWidgetManager.getInstance(context) }
-    val initialWidgetIds: List<Int> = remember {
-        val savedOrder = prefs.getString("hosted_widget_order", "").orEmpty()
-            .split("|").mapNotNull { it.toIntOrNull() }
-        val savedIds = prefs.getStringSet("hosted_widget_ids", emptySet())
-            ?.mapNotNull { it.toIntOrNull() }.orEmpty()
-        (savedOrder.filter { savedIds.contains(it) } + savedIds.filterNot { savedOrder.contains(it) }).distinct()
-    }
-    var widgetIds by remember { mutableStateOf(initialWidgetIds) }
     var refresh by remember { mutableIntStateOf(0) }
     var pendingWidgetId by remember { mutableIntStateOf(-1) }
     fun saveWidget(id: Int) {
-        widgetIds = (widgetIds + id).distinct()
-        prefs.edit()
-            .putStringSet("hosted_widget_ids", widgetIds.map { it.toString() }.toSet())
-            .putString("hosted_widget_order", widgetIds.joinToString("|"))
-            .apply()
+        onWidgetIdsChange(widgetIds + id)
         pendingWidgetId = -1
         refresh++
     }
@@ -569,24 +612,6 @@ private fun WidgetPage(date: Date) {
         else if (id != -1) {
             host.deleteAppWidgetId(id)
             pendingWidgetId = -1
-        }
-    }
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    DisposableEffect(host, lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> try { host.startListening() } catch (_: Exception) { }
-                Lifecycle.Event.ON_PAUSE -> try { host.stopListening() } catch (_: Exception) { }
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            try { host.startListening() } catch (_: Exception) { }
-        }
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            try { host.stopListening() } catch (_: Exception) { }
         }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -613,8 +638,7 @@ private fun WidgetPage(date: Date) {
         val updated = widgetIds.toMutableList()
         val item = updated.removeAt(index)
         updated.add(target, item)
-        widgetIds = updated
-        prefs.edit().putString("hosted_widget_order", updated.joinToString("|")).apply()
+        onWidgetIdsChange(updated)
         refresh++
     }
     val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
@@ -666,11 +690,7 @@ private fun WidgetPage(date: Date) {
                                 }
                                 IconButton(onClick = {
                                     host.deleteAppWidgetId(id)
-                                    widgetIds = widgetIds - id
-                                    prefs.edit()
-                                        .putStringSet("hosted_widget_ids", widgetIds.map { it.toString() }.toSet())
-                                        .putString("hosted_widget_order", widgetIds.joinToString("|"))
-                                        .apply()
+                                    onWidgetIdsChange(widgetIds - id)
                                 }) { Icon(Icons.Rounded.Close, "Widget'ı kaldır", tint = SoftText) }
                             }
                             key(id, refresh) {
