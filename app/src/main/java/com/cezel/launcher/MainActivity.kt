@@ -17,6 +17,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -147,6 +149,45 @@ private fun CezelApp() {
     }
 }
 
+
+private fun categoryOf(app: AppEntry): String {
+    val p = app.packageName.lowercase(Locale.ROOT)
+    val n = app.name.lowercase(Locale.ROOT)
+    return when {
+        listOf("whatsapp", "instagram", "facebook", "telegram", "snapchat", "tiktok", "discord", "messenger", "twitter").any { p.contains(it) || n.contains(it) } -> "Sosyal"
+        listOf("game", "pubg", "freefire", "mobilelegends", "supercell", "roblox", "minecraft", "asphalt", "callofduty").any { p.contains(it) || n.contains(it) } -> "Oyun"
+        listOf("settings", "system", "camera", "phone", "contacts", "calendar", "clock", "files", "android").any { p.contains(it) || n.contains(it) } -> "Sistem"
+        else -> "Diğer"
+    }
+}
+
+@Composable
+private fun AppCategoryBar(selected: String, onSelect: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        listOf("Tümü", "Sosyal", "Oyun", "Sistem", "Diğer").forEach { category ->
+            FilterChip(
+                selected = selected == category,
+                onClick = { onSelect(category) },
+                label = { Text(category, fontSize = 11.sp) },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Violet.copy(alpha = .24f),
+                    selectedLabelColor = Color.White,
+                    labelColor = SoftText
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true, selected = selected == category,
+                    borderColor = Color.White.copy(alpha = .10f),
+                    selectedBorderColor = Violet.copy(alpha = .65f)
+                )
+            )
+        }
+    }
+}
+
 private fun launchApp(context: android.content.Context, app: AppEntry) {
     val intent = context.packageManager.getLaunchIntentForPackage(app.packageName)
     if (intent != null) context.startActivity(intent)
@@ -210,7 +251,12 @@ private fun SideAppDrawer(
     apps: List<AppEntry>, search: String, onSearch: (String) -> Unit,
     onLaunch: (AppEntry) -> Unit, onClose: () -> Unit
 ) {
-    val filtered = apps.filter { it.name.contains(search, ignoreCase = true) }
+    var selectedCategory by remember { mutableStateOf("Tümü") }
+    var ascending by remember { mutableStateOf(true) }
+    val filtered = apps.filter {
+        it.name.contains(search, ignoreCase = true) &&
+            (selectedCategory == "Tümü" || categoryOf(it) == selectedCategory)
+    }.sortedBy { it.name.lowercase(Locale.getDefault()) }.let { if (ascending) it else it.reversed() }
     Surface(
         modifier = Modifier.fillMaxHeight().fillMaxWidth(.88f),
         color = Color(0xFF100D1C),
@@ -235,7 +281,13 @@ private fun SideAppDrawer(
                     focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Violet
                 )
             )
-            Text("${filtered.size} uygulama", color = SoftText, fontSize = 11.sp, modifier = Modifier.padding(vertical = 12.dp))
+            Spacer(Modifier.height(12.dp))
+            AppCategoryBar(selectedCategory, { selectedCategory = it })
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("${filtered.size} uygulama", color = SoftText, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                Text(if (ascending) "A-Z" else "Z-A", color = Violet, fontSize = 11.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { ascending = !ascending }.padding(8.dp))
+            }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 items(filtered, key = { it.packageName }) { app ->
                     Row(
@@ -288,7 +340,12 @@ private fun AppDrawer(
     apps: List<AppEntry>, search: String, onSearch: (String) -> Unit,
     onLaunch: (AppEntry) -> Unit, onBack: () -> Unit
 ) {
-    val filtered = apps.filter { it.name.contains(search, ignoreCase = true) }
+    var selectedCategory by remember { mutableStateOf("Tümü") }
+    var ascending by remember { mutableStateOf(true) }
+    val filtered = apps.filter {
+        it.name.contains(search, ignoreCase = true) &&
+            (selectedCategory == "Tümü" || categoryOf(it) == selectedCategory)
+    }.sortedBy { it.name.lowercase(Locale.getDefault()) }.let { if (ascending) it else it.reversed() }
     Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 22.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, null, tint = Color.White) }
@@ -305,7 +362,13 @@ private fun AppDrawer(
                 cursorColor = Violet
             )
         )
-        Text("${filtered.size} uygulama", color = SoftText, fontSize = 11.sp, modifier = Modifier.padding(vertical = 12.dp))
+        Spacer(Modifier.height(12.dp))
+        AppCategoryBar(selectedCategory, { selectedCategory = it })
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("${filtered.size} uygulama", color = SoftText, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            Text(if (ascending) "A-Z" else "Z-A", color = Violet, fontSize = 11.sp,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { ascending = !ascending }.padding(8.dp))
+        }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(filtered, key = { it.packageName }) { app ->
                 Row(
