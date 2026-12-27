@@ -359,7 +359,7 @@ private fun AppDrawer(
     var ascending by remember { mutableStateOf(true) }
     val filtered = apps.filter {
         it.name.contains(search, ignoreCase = true) &&
-            (selectedCategory == "Tümü" || categoryOf(it) == selectedCategory)
+            (selectedCategory == "Tümü" || (selectedCategory == "Favoriler" && favorites.contains(it.packageName)) || categoryOf(it) == selectedCategory)
     }.sortedBy { it.name.lowercase(Locale.getDefault()) }.let { if (ascending) it else it.reversed() }
     Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 22.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
