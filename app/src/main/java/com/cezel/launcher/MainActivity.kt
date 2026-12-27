@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun CezelApp() {
     val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("cezel_launcher", android.content.Context.MODE_PRIVATE) }
     var apps by remember { mutableStateOf(emptyList<AppEntry>()) }
     var page by remember { mutableStateOf("home") }
     var wallpaperUri by remember { mutableStateOf(prefs.getString("wallpaper_uri", null)) }
@@ -86,7 +87,6 @@ private fun CezelApp() {
         } catch (_: Exception) { null }
     }
     var search by remember { mutableStateOf("") }
-    val prefs = remember { context.getSharedPreferences("cezel_launcher", android.content.Context.MODE_PRIVATE) }
     var showLabels by remember { mutableStateOf(prefs.getBoolean("show_labels", true)) }
     var iconSize by remember { mutableFloatStateOf(prefs.getInt("icon_size", 52).toFloat()) }
     var favorites by remember { mutableStateOf(prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
