@@ -1,6 +1,10 @@
 package com.cezel.launcher
 
 import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.content.pm.ResolveInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -13,6 +17,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -67,6 +72,19 @@ private fun CezelApp() {
     val context = LocalContext.current
     var apps by remember { mutableStateOf(emptyList<AppEntry>()) }
     var page by remember { mutableStateOf("home") }
+    var wallpaperUri by remember { mutableStateOf(prefs.getString("wallpaper_uri", null)) }
+    val wallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            wallpaperUri = uri.toString()
+            prefs.edit().putString("wallpaper_uri", wallpaperUri).apply()
+        }
+    }
+    val wallpaper = remember(wallpaperUri) {
+        if (wallpaperUri == null) null else try {
+            context.contentResolver.openInputStream(Uri.parse(wallpaperUri!!))?.use { BitmapFactory.decodeStream(it) }
+        } catch (_: Exception) { null }
+    }
     var search by remember { mutableStateOf("") }
     val prefs = remember { context.getSharedPreferences("cezel_launcher", android.content.Context.MODE_PRIVATE) }
     var showLabels by remember { mutableStateOf(prefs.getBoolean("show_labels", true)) }
@@ -157,8 +175,8 @@ private fun CezelApp() {
                     when (target) {
                         "apps" -> AppDrawer(apps.filterNot { hiddenApps.contains(it.packageName) }, search, { search = it }, favorites, ::toggleFavorite, hiddenApps, ::toggleHidden, { launchApp(context, it) }, { page = "home" })
                         "widgets" -> WidgetPage(clock)
-                        "settings" -> SettingsPage(showLabels, { showLabels = it; prefs.edit().putBoolean("show_labels", it).apply() }, iconSize, { iconSize = it; prefs.edit().putInt("icon_size", it.toInt()).apply() }, apps.filter { hiddenApps.contains(it.packageName) }, ::toggleHidden)
-                        else -> HomePage(clock, apps.filterNot { hiddenApps.contains(it.packageName) }, showLabels, iconSize, favorites, favoriteOrder, ::moveFavorite, ::toggleFavorite, { launchApp(context, it) }, { page = it })
+                        "settings" -> SettingsPage(showLabels, { showLabels = it; prefs.edit().putBoolean("show_labels", it).apply() }, iconSize, { iconSize = it; prefs.edit().putInt("icon_size", it.toInt()).apply() }, apps.filter { hiddenApps.contains(it.packageName) }, ::toggleHidden, { wallpaperPicker.launch(arrayOf("image/*")) }, { wallpaperUri = null; prefs.edit().remove("wallpaper_uri").apply() })
+                        else -> HomePage(clock, apps.filterNot { hiddenApps.contains(it.packageName) }, showLabels, iconSize, favorites, favoriteOrder, ::moveFavorite, ::toggleFavorite, wallpaper, { launchApp(context, it) }, { page = it })
                     }
                 }
             }
@@ -229,12 +247,17 @@ private fun launchApp(context: android.content.Context, app: AppEntry) {
 private fun HomePage(
     date: Date, apps: List<AppEntry>, showLabels: Boolean, iconSize: Float, favorites: Set<String>,
     favoriteOrder: List<String>, onMoveFavorite: (String, Int) -> Unit, onRemoveFavorite: (AppEntry) -> Unit,
-    onLaunch: (AppEntry) -> Unit, onNavigate: (String) -> Unit
+    wallpaper: android.graphics.Bitmap?, onLaunch: (AppEntry) -> Unit, onNavigate: (String) -> Unit
 ) {
     var editing by remember { mutableStateOf(false) }
     val time = remember(date) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(date) }
     val day = remember(date) { SimpleDateFormat("EEEE, d MMMM", Locale("tr")).format(date) }
-    Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Box(Modifier.fillMaxSize()) {
+        if (wallpaper != null) {
+            Image(bitmap = wallpaper.asImageBitmap(), contentDescription = "Duvar kağıdı", contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .48f)))
+        }
+        Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text("CEZEL", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
@@ -301,6 +324,7 @@ private fun HomePage(
                 Text("Uygulama ara…", color = SoftText, modifier = Modifier.weight(1f), fontSize = 14.sp)
                 Icon(Icons.Rounded.ArrowForward, null, tint = SoftText)
             }
+        }
         }
     }
 }
@@ -484,7 +508,7 @@ private fun WidgetPage(date: Date) {
 }
 
 @Composable
-private fun SettingsPage(showLabels: Boolean, onLabels: (Boolean) -> Unit, iconSize: Float, onIconSize: (Float) -> Unit, hiddenApps: List<AppEntry>, onUnhide: (AppEntry) -> Unit) {
+private fun SettingsPage(showLabels: Boolean, onLabels: (Boolean) -> Unit, iconSize: Float, onIconSize: (Float) -> Unit, hiddenApps: List<AppEntry>, onUnhide: (AppEntry) -> Unit, onChooseWallpaper: () -> Unit, onClearWallpaper: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 116.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text("Ayarlar", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
         Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
@@ -506,6 +530,13 @@ private fun SettingsPage(showLabels: Boolean, onLabels: (Boolean) -> Unit, iconS
                     Text("A", color = Violet, fontSize = 20.sp)
                 }
                 Slider(value = iconSize, onValueChange = onIconSize, valueRange = 40f..68f, steps = 6)
+                Divider(color = Color.White.copy(alpha = .08f), modifier = Modifier.padding(vertical = 14.dp))
+                Text("Duvar kağıdı", color = Color.White, fontSize = 14.sp)
+                Text("Galeriden kendi görselini seç", color = SoftText, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
+                    Button(onClick = onChooseWallpaper, colors = ButtonDefaults.buttonColors(containerColor = Violet)) { Text("Fotoğraf seç") }
+                    OutlinedButton(onClick = onClearWallpaper) { Text("Sıfırla") }
+                }
             }
         }
         if (hiddenApps.isNotEmpty()) {
