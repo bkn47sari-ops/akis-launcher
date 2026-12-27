@@ -3,7 +3,6 @@ package com.cezel.launcher
 import android.content.Intent
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.Lifecycle
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
 import android.app.Activity
 import android.appwidget.AppWidgetProviderInfo
