@@ -53,12 +53,12 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = android.graphics.Color.rgb(8, 7, 17)
         window.navigationBarColor = android.graphics.Color.rgb(8, 7, 17)
         window.decorView.systemUiVisibility = 0
-        setContent { XezelApp() }
+        setContent { CezelApp() }
     }
 }
 
 @Composable
-private fun XezelApp() {
+private fun CezelApp() {
     val context = LocalContext.current
     var apps by remember { mutableStateOf(emptyList<AppEntry>()) }
     var page by remember { mutableStateOf("home") }
@@ -167,7 +167,7 @@ private fun HomePage(
     Column(Modifier.fillMaxSize().padding(bottom = 84.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
-                Text("XEZEL", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
+                Text("CEZEL", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
                 Text("Daha fazlası için.", color = SoftText, fontSize = 11.sp)
             }
             Surface(shape = CircleShape, color = Violet.copy(alpha = .15f)) {
@@ -287,7 +287,7 @@ private fun WidgetPage(date: Date) {
                 Text(time, color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Light)
                 Text(day.replaceFirstChar { it.uppercase() }, color = SoftText)
                 Spacer(Modifier.height(18.dp))
-                Text("XEZEL • Zaman widget'ı", color = Violet, fontSize = 12.sp)
+                Text("CEZEL • Zaman widget'ı", color = Violet, fontSize = 12.sp)
             }
         }
         Text("Widget alanı", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
@@ -313,7 +313,7 @@ private fun SettingsPage(showLabels: Boolean, onLabels: (Boolean) -> Unit) {
         }
         Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp)) {
-                Text("XEZEL Launcher", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text("CEZEL Launcher", color = Color.White, fontWeight = FontWeight.SemiBold)
                 Text("Sürüm 0.1.0 • İlk geliştirme sürümü", color = SoftText, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             }
         }
