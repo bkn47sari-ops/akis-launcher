@@ -72,6 +72,13 @@ private fun CezelApp() {
     var showLabels by remember { mutableStateOf(prefs.getBoolean("show_labels", true)) }
     var iconSize by remember { mutableFloatStateOf(prefs.getInt("icon_size", 52).toFloat()) }
     var favorites by remember { mutableStateOf(prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
+    var hiddenApps by remember { mutableStateOf(prefs.getStringSet("hidden_apps", emptySet())?.toSet() ?: emptySet()) }
+    fun toggleHidden(app: AppEntry) {
+        val updated = hiddenApps.toMutableSet()
+        if (!updated.add(app.packageName)) updated.remove(app.packageName)
+        hiddenApps = updated
+        prefs.edit().putStringSet("hidden_apps", updated).apply()
+    }
     fun toggleFavorite(app: AppEntry) {
         val updated = favorites.toMutableSet()
         if (!updated.add(app.packageName)) updated.remove(app.packageName)
@@ -134,10 +141,10 @@ private fun CezelApp() {
                     label = "page"
                 ) { target ->
                     when (target) {
-                        "apps" -> AppDrawer(apps, search, { search = it }, favorites, ::toggleFavorite, { launchApp(context, it) }, { page = "home" })
+                        "apps" -> AppDrawer(apps.filterNot { hiddenApps.contains(it.packageName) }, search, { search = it }, favorites, ::toggleFavorite, hiddenApps, ::toggleHidden, { launchApp(context, it) }, { page = "home" })
                         "widgets" -> WidgetPage(clock)
-                        "settings" -> SettingsPage(showLabels, { showLabels = it; prefs.edit().putBoolean("show_labels", it).apply() }, iconSize, { iconSize = it; prefs.edit().putInt("icon_size", it.toInt()).apply() })
-                        else -> HomePage(clock, apps, showLabels, iconSize, favorites, { launchApp(context, it) }, { page = it })
+                        "settings" -> SettingsPage(showLabels, { showLabels = it; prefs.edit().putBoolean("show_labels", it).apply() }, iconSize, { iconSize = it; prefs.edit().putInt("icon_size", it.toInt()).apply() }, apps.filter { hiddenApps.contains(it.packageName) }, ::toggleHidden)
+                        else -> HomePage(clock, apps.filterNot { hiddenApps.contains(it.packageName) }, showLabels, iconSize, favorites, { launchApp(context, it) }, { page = it })
                     }
                 }
             }
@@ -150,6 +157,7 @@ private fun CezelApp() {
                     SideAppDrawer(
                         apps = apps, search = search, onSearch = { search = it },
                         favorites = favorites, onFavorite = ::toggleFavorite,
+                        hiddenApps = hiddenApps, onHide = ::toggleHidden,
                         onLaunch = { app -> drawerOpen = false; search = ""; launchApp(context, app) },
                         onClose = { drawerOpen = false }
                     )
@@ -260,12 +268,14 @@ private fun HomePage(
 private fun SideAppDrawer(
     apps: List<AppEntry>, search: String, onSearch: (String) -> Unit,
     favorites: Set<String>, onFavorite: (AppEntry) -> Unit,
+    hiddenApps: Set<String>, onHide: (AppEntry) -> Unit,
     onLaunch: (AppEntry) -> Unit, onClose: () -> Unit
 ) {
     var selectedCategory by remember { mutableStateOf("Tümü") }
     var ascending by remember { mutableStateOf(true) }
     val filtered = apps.filter {
-        it.name.contains(search, ignoreCase = true) &&
+        !hiddenApps.contains(it.packageName) &&
+            it.name.contains(search, ignoreCase = true) &&
             (selectedCategory == "Tümü" || (selectedCategory == "Favoriler" && favorites.contains(it.packageName)) || categoryOf(it) == selectedCategory)
     }.sortedBy { it.name.lowercase(Locale.getDefault()) }.let { if (ascending) it else it.reversed() }
     Surface(
@@ -315,6 +325,9 @@ private fun SideAppDrawer(
                             Icon(if (favorites.contains(app.packageName)) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                                 "Favori", tint = if (favorites.contains(app.packageName)) Violet else SoftText)
                         }
+                        IconButton(onClick = { onHide(app) }) {
+                            Icon(Icons.Rounded.VisibilityOff, "Gizle", tint = SoftText)
+                        }
                         Icon(Icons.Rounded.ChevronRight, null, tint = SoftText)
                     }
                 }
@@ -354,12 +367,14 @@ private fun AppIcon(app: AppEntry, showLabel: Boolean, iconSize: Float, onLaunch
 private fun AppDrawer(
     apps: List<AppEntry>, search: String, onSearch: (String) -> Unit,
     favorites: Set<String>, onFavorite: (AppEntry) -> Unit,
+    hiddenApps: Set<String>, onHide: (AppEntry) -> Unit,
     onLaunch: (AppEntry) -> Unit, onBack: () -> Unit
 ) {
     var selectedCategory by remember { mutableStateOf("Tümü") }
     var ascending by remember { mutableStateOf(true) }
     val filtered = apps.filter {
-        it.name.contains(search, ignoreCase = true) &&
+        !hiddenApps.contains(it.packageName) &&
+            it.name.contains(search, ignoreCase = true) &&
             (selectedCategory == "Tümü" || (selectedCategory == "Favoriler" && favorites.contains(it.packageName)) || categoryOf(it) == selectedCategory)
     }.sortedBy { it.name.lowercase(Locale.getDefault()) }.let { if (ascending) it else it.reversed() }
     Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 22.dp)) {
@@ -397,6 +412,9 @@ private fun AppDrawer(
                         Icon(if (favorites.contains(app.packageName)) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                             "Favori", tint = if (favorites.contains(app.packageName)) Violet else SoftText)
                     }
+                    IconButton(onClick = { onHide(app) }) {
+                        Icon(Icons.Rounded.VisibilityOff, "Gizle", tint = SoftText)
+                    }
                     Icon(Icons.Rounded.ChevronRight, null, tint = SoftText)
                 }
             }
@@ -424,7 +442,7 @@ private fun WidgetPage(date: Date) {
 }
 
 @Composable
-private fun SettingsPage(showLabels: Boolean, onLabels: (Boolean) -> Unit, iconSize: Float, onIconSize: (Float) -> Unit) {
+private fun SettingsPage(showLabels: Boolean, onLabels: (Boolean) -> Unit, iconSize: Float, onIconSize: (Float) -> Unit, hiddenApps: List<AppEntry>, onUnhide: (AppEntry) -> Unit) {
     Column(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 116.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text("Ayarlar", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
         Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
@@ -446,6 +464,20 @@ private fun SettingsPage(showLabels: Boolean, onLabels: (Boolean) -> Unit, iconS
                     Text("A", color = Violet, fontSize = 20.sp)
                 }
                 Slider(value = iconSize, onValueChange = onIconSize, valueRange = 40f..68f, steps = 6)
+            }
+        }
+        if (hiddenApps.isNotEmpty()) {
+            Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Gizlenen uygulamalar", color = Violet, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    hiddenApps.forEach { app ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.foundation.Image(app.icon.asImageBitmap(), app.name, Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)))
+                            Text(app.name, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                            Text("Geri göster", color = Violet, fontSize = 12.sp, modifier = Modifier.clickable { onUnhide(app) }.padding(8.dp))
+                        }
+                    }
+                }
             }
         }
         Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
