@@ -179,6 +179,13 @@ private fun CezelApp() {
                     when (target) {
                         "apps" -> AppDrawer(apps.filterNot { hiddenApps.contains(it.packageName) }, search, { search = it }, favorites, ::toggleFavorite, hiddenApps, ::toggleHidden, { launchApp(context, it) }, { page = "home" })
                         "widgets" -> WidgetPage(clock)
+                        "control" -> ControlCenterPage(
+                            onOpenPanel = { action ->
+                                try { context.startActivity(Intent(action)) }
+                                catch (_: Exception) { context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) }
+                            },
+                            onOpenSettings = { page = "settings" }
+                        )
                         "settings" -> SettingsPage(showCategory, { showCategory = it; prefs.edit().putBoolean("show_category", it).apply() }, compactList, { compactList = it; prefs.edit().putBoolean("compact_list", it).apply() }, showAlphabetHeaders, { showAlphabetHeaders = it; prefs.edit().putBoolean("alphabet_headers", it).apply() }, iconSize, { iconSize = it; prefs.edit().putInt("icon_size", it.toInt()).apply() }, apps.filter { hiddenApps.contains(it.packageName) }, ::toggleHidden, { wallpaperPicker.launch(arrayOf("image/*")) }, { wallpaperUri = null; prefs.edit().remove("wallpaper_uri").apply() }, { context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) })
                         else -> HomePage(clock, apps.filterNot { hiddenApps.contains(it.packageName) }, showCategory, compactList, showAlphabetHeaders, iconSize, favorites, favoriteOrder, ::moveFavorite, ::toggleFavorite, wallpaper, { launchApp(context, it) }, { page = it })
                     }
@@ -275,9 +282,15 @@ private fun HomePage(
                     Text("CEZEL", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
                     Text("Minimal. Powerful. Yours.", color = SoftText, fontSize = 10.sp)
                 }
-                Surface(modifier = Modifier.clip(CircleShape).clickable { onNavigate("settings") },
-                    shape = CircleShape, color = Violet.copy(alpha = .16f)) {
-                    Icon(Icons.Rounded.Settings, "Ayarlar", tint = Violet, modifier = Modifier.padding(11.dp).size(20.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(modifier = Modifier.clip(CircleShape).clickable { onNavigate("control") },
+                        shape = CircleShape, color = Violet.copy(alpha = .16f)) {
+                        Icon(Icons.Rounded.Tune, "Kontrol merkezi", tint = Violet, modifier = Modifier.padding(11.dp).size(20.dp))
+                    }
+                    Surface(modifier = Modifier.clip(CircleShape).clickable { onNavigate("settings") },
+                        shape = CircleShape, color = Violet.copy(alpha = .16f)) {
+                        Icon(Icons.Rounded.Settings, "Ayarlar", tint = Violet, modifier = Modifier.padding(11.dp).size(20.dp))
+                    }
                 }
             }
             Spacer(Modifier.height(22.dp))
@@ -589,6 +602,96 @@ private fun SettingsPage(
    }
   }
  }
+}
+
+@Composable
+private fun ControlCenterPage(
+    onOpenPanel: (String) -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text("Kontrol Merkezi", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+        Text("Cihazın temel sistem panellerine CEZEL üzerinden eriş.", color = SoftText, fontSize = 12.sp)
+        Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp)) {
+                Text("BAĞLANTI", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ControlTile("Wi-Fi ve ağ", "Bağlantıları yönet", Icons.Rounded.Wifi, Modifier.weight(1f)) {
+                        onOpenPanel(android.provider.Settings.ACTION_WIFI_SETTINGS)
+                    }
+                    ControlTile("Bluetooth", "Kablosuz cihazlar", Icons.Rounded.Bluetooth, Modifier.weight(1f)) {
+                        onOpenPanel(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
+                    }
+                }
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp)) {
+                Text("CİHAZ", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ControlTile("Ekran", "Parlaklık ve görünüm", Icons.Rounded.Brightness6, Modifier.weight(1f)) {
+                        onOpenPanel(android.provider.Settings.ACTION_DISPLAY_SETTINGS)
+                    }
+                    ControlTile("Ses", "Zil ve ses düzeyleri", Icons.Rounded.VolumeUp, Modifier.weight(1f)) {
+                        onOpenPanel(android.provider.Settings.ACTION_SOUND_SETTINGS)
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ControlTile("Pil", "Güç ve tasarruf", Icons.Rounded.BatteryChargingFull, Modifier.weight(1f)) {
+                        onOpenPanel(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS)
+                    }
+                    ControlTile("Konum", "Konum servisleri", Icons.Rounded.LocationOn, Modifier.weight(1f)) {
+                        onOpenPanel(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                    }
+                }
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().clickable { onOpenSettings() }.padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.Tune, null, tint = Violet, modifier = Modifier.size(24.dp))
+                Column(Modifier.weight(1f).padding(start = 13.dp)) {
+                    Text("CEZEL arayüz ayarları", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text("Ana ekran, simgeler ve kişiselleştirme", color = SoftText, fontSize = 11.sp)
+                }
+                Icon(Icons.Rounded.ChevronRight, null, tint = SoftText)
+            }
+        }
+        Text(
+            "Bilgi: Bu kısayollar Android'in kendi sistem panellerini açar. Sistem izinleri olmadan Wi-Fi, Bluetooth veya diğer korumalı anahtarları doğrudan değiştirmez.",
+            color = SoftText, fontSize = 10.sp, lineHeight = 15.sp,
+            modifier = Modifier.padding(horizontal = 3.dp)
+        )
+    }
+}
+
+@Composable
+private fun ControlTile(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier.height(112.dp).clickable { onClick() },
+        color = Color(0xFF201B32),
+        shape = RoundedCornerShape(17.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .06f))
+    ) {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Icon(icon, null, tint = Violet, modifier = Modifier.size(22.dp))
+            Column {
+                Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, color = SoftText, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
 }
 
 @Composable
