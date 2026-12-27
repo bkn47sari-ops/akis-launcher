@@ -184,7 +184,11 @@ private fun CezelApp() {
                                 try { context.startActivity(Intent(action)) }
                                 catch (_: Exception) { context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) }
                             },
-                            onOpenSettings = { page = "settings" }
+                            onOpenSettings = { page = "settings" },
+                            onOpenNotifications = { page = "notifications" }
+                        )
+                        "notifications" -> NotificationCenterPage(
+                            onOpenAccessSettings = { context.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) }
                         )
                         "settings" -> SettingsPage(showCategory, { showCategory = it; prefs.edit().putBoolean("show_category", it).apply() }, compactList, { compactList = it; prefs.edit().putBoolean("compact_list", it).apply() }, showAlphabetHeaders, { showAlphabetHeaders = it; prefs.edit().putBoolean("alphabet_headers", it).apply() }, iconSize, { iconSize = it; prefs.edit().putInt("icon_size", it.toInt()).apply() }, apps.filter { hiddenApps.contains(it.packageName) }, ::toggleHidden, { wallpaperPicker.launch(arrayOf("image/*")) }, { wallpaperUri = null; prefs.edit().remove("wallpaper_uri").apply() }, { context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) })
                         else -> HomePage(clock, apps.filterNot { hiddenApps.contains(it.packageName) }, showCategory, compactList, showAlphabetHeaders, iconSize, favorites, favoriteOrder, ::moveFavorite, ::toggleFavorite, wallpaper, { launchApp(context, it) }, { page = it })
@@ -283,6 +287,10 @@ private fun HomePage(
                     Text("Minimal. Powerful. Yours.", color = SoftText, fontSize = 10.sp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(modifier = Modifier.clip(CircleShape).clickable { onNavigate("notifications") },
+                        shape = CircleShape, color = Violet.copy(alpha = .16f)) {
+                        Icon(Icons.Rounded.NotificationsNone, "Bildirim merkezi", tint = Violet, modifier = Modifier.padding(11.dp).size(20.dp))
+                    }
                     Surface(modifier = Modifier.clip(CircleShape).clickable { onNavigate("control") },
                         shape = CircleShape, color = Violet.copy(alpha = .16f)) {
                         Icon(Icons.Rounded.Tune, "Kontrol merkezi", tint = Violet, modifier = Modifier.padding(11.dp).size(20.dp))
@@ -607,7 +615,8 @@ private fun SettingsPage(
 @Composable
 private fun ControlCenterPage(
     onOpenPanel: (String) -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenNotifications: () -> Unit
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 22.dp),
@@ -647,6 +656,19 @@ private fun ControlCenterPage(
                         onOpenPanel(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)
                     }
                 }
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().clickable { onOpenNotifications() }.padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.NotificationsNone, null, tint = Violet, modifier = Modifier.size(24.dp))
+                Column(Modifier.weight(1f).padding(start = 13.dp)) {
+                    Text("Bildirim merkezi", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text("Bildirim erişimini etkinleştir ve bildirimlerini görüntüle", color = SoftText, fontSize = 11.sp)
+                }
+                Icon(Icons.Rounded.ChevronRight, null, tint = SoftText)
             }
         }
         Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
@@ -691,6 +713,57 @@ private fun ControlTile(
                 Text(subtitle, color = SoftText, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+    }
+}
+
+@Composable
+private fun NotificationCenterPage(onOpenAccessSettings: () -> Unit) {
+    val notifications by CezelNotificationStore.notifications.collectAsState()
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("Bildirim Merkezi", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+        Text("Bildirimlerin tek yerde, kronolojik sırada.", color = SoftText, fontSize = 12.sp)
+        Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().clickable { onOpenAccessSettings() }.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.NotificationsActive, null, tint = Violet, modifier = Modifier.size(23.dp))
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text("Bildirim erişimini yönet", color = Color.White, fontSize = 14.sp)
+                    Text("Android ayarlarından CEZEL'e izin ver", color = SoftText, fontSize = 11.sp)
+                }
+                Icon(Icons.Rounded.ChevronRight, null, tint = SoftText)
+            }
+        }
+        if (notifications.isEmpty()) {
+            Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 34.dp, horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Rounded.NotificationsOff, null, tint = Violet, modifier = Modifier.size(34.dp))
+                    Text("Henüz bildirim yok", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+                    Text("Erişim izni verildiğinde yeni bildirimler burada görünür.", color = SoftText, fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp))
+                }
+            }
+        } else {
+            notifications.forEach { item ->
+                Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(item.packageName.substringAfterLast('.'), color = Violet, fontSize = 10.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                            Text(
+                                SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(item.postedAt)),
+                                color = SoftText, fontSize = 10.sp
+                            )
+                        }
+                        Text(item.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        if (item.message.isNotBlank()) Text(item.message, color = SoftText, fontSize = 12.sp, lineHeight = 17.sp)
+                    }
+                }
+            }
+        }
+        Text("Bildirim içeriği yalnızca Android ayarlarından bildirim erişimini sen etkinleştirdiğinde CEZEL'e aktarılır.", color = SoftText, fontSize = 10.sp, lineHeight = 15.sp)
     }
 }
 
